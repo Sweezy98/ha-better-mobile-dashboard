@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from homeassistant import config_entries
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.components.frontend.storage import async_user_store
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -16,6 +17,8 @@ from custom_components.better_mobile_dashboard.const import (
     DOMAIN,
     PANEL_ELEMENT,
     PANEL_URL_PATH,
+    START_FILE,
+    STATIC_URL,
 )
 from custom_components.better_mobile_dashboard.panel import app_entry, fingerprint
 
@@ -59,6 +62,26 @@ async def test_setup_registers_the_panel_under_its_fingerprint(
     # Every user's phone: no admin needed to look at the house.
     assert panel.require_admin is False
     assert panel.config["_panel_custom"]["name"] == PANEL_ELEMENT
+
+
+async def test_the_start_script_is_loaded_into_every_page(hass: HomeAssistant) -> None:
+    """Per-device "open on start" needs it on the page before any panel opens."""
+    entry = await _setup(hass)
+    expected = (
+        f"{STATIC_URL}/better_mobile_dashboard_start.js?v={fingerprint(START_FILE)}"
+    )
+    assert expected in hass.data[DATA_EXTRA_MODULE_URL].urls
+
+    # Reloaded, it is there once, not twice.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    urls = [u for u in hass.data[DATA_EXTRA_MODULE_URL].urls if "_start.js" in u]
+    assert urls == [expected]
+
+    # Removed, it goes: a page loading a script nothing serves logs a 404.
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert expected not in hass.data[DATA_EXTRA_MODULE_URL].urls
 
 
 async def test_reload_keeps_the_panel(hass: HomeAssistant) -> None:

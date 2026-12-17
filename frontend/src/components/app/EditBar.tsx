@@ -3,16 +3,11 @@ import { u } from '../../theme/theme';
 import { glass } from '../../theme/glass';
 import { StyledPill } from '../base/ui';
 import Icon from '../base/Icon';
-import { openSheet, setEditing, useUi } from '../../layout/ui';
+import { openSheet, setEditing } from '../../layout/ui';
 import { useT } from '../../lib/i18n';
 import theme from '../../theme/theme';
 
 const StyledBar = styled.div`
-  position: absolute;
-  left: max(${u(1)}, env(safe-area-inset-left));
-  right: max(${u(1)}, env(safe-area-inset-right));
-  bottom: max(${u(1)}, env(safe-area-inset-bottom));
-  z-index: 11;
   max-width: ${u(40)};
   margin: 0 auto;
   display: flex;
@@ -31,11 +26,9 @@ const StyledBar = styled.div`
   }
 `;
 
-/** Over the bottom bar while editing: what editing does, the rest of the settings, and done. */
+/** In the bottom bar's place while editing: what editing does, the rest of the settings, and done. */
 const EditBar: React.FC = () => {
   const t = useT();
-  const { editing } = useUi();
-  if (!editing) return null;
   return (
     <StyledBar>
       <p>{t('customize_hint')}</p>

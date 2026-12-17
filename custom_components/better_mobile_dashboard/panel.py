@@ -31,6 +31,7 @@ from .const import (
     PANEL_URL_PATH,
     SIDEBAR_ICON,
     SIDEBAR_TITLE,
+    START_FILE,
     STATIC_URL,
 )
 
@@ -40,6 +41,9 @@ _LOGGER = logging.getLogger(__name__)
 # for one path, and a single "done" flag would never serve a file an upgrade
 # added: the flag survives the reload that delivers the upgrade.
 _SERVED = f"{DOMAIN}_served"
+# The start-script URLs handed to the frontend, so a reload after an upgrade
+# takes back the old one instead of loading both.
+_EXTRA_URLS = f"{DOMAIN}_extra_js_urls"
 
 _ROOT = Path(__file__).parent
 
@@ -76,6 +80,7 @@ async def async_setup_panel(hass: HomeAssistant) -> bool:
         return False
 
     await _async_serve(hass)
+    await _async_register_start_script(hass)
     entry_hash = await hass.async_add_executor_job(fingerprint, app_entry())
     module_url = f"{APP_URL}/{APP_ENTRY}?v={entry_hash}"
 
@@ -120,7 +125,10 @@ async def _async_serve(hass: HomeAssistant) -> None:
         # The build as one directory: Vite names each chunk after its
         # contents, so an upgrade adds new names beside the old ones.
         (APP_URL, _ROOT / APP_DIR),
-        (f"{STATIC_URL}/{Path(BRAND_ICON_FILE).name}", _ROOT / BRAND_ICON_FILE),
+        *(
+            (f"{STATIC_URL}/{Path(name).name}", _ROOT / name)
+            for name in (BRAND_ICON_FILE, START_FILE)
+        ),
     ]
     configs = [
         # Safe to cache hard: every URL here is named after its contents or
@@ -135,6 +143,21 @@ async def _async_serve(hass: HomeAssistant) -> None:
     await hass.http.async_register_static_paths(configs)
 
 
+async def _async_register_start_script(hass: HomeAssistant) -> None:
+    """Load the start script into every page Home Assistant serves.
+
+    It reaches pages served after this runs; a page already open picks it up
+    on its next load, which is the only moment it acts on anyway.
+    """
+    start_hash = await hass.async_add_executor_job(fingerprint, START_FILE)
+    url = f"{STATIC_URL}/{Path(START_FILE).name}?v={start_hash}"
+    stale: set[str] = hass.data.get(_EXTRA_URLS, set()) - {url}
+    for old in stale:
+        frontend.remove_extra_js_url(hass, old)
+    hass.data[_EXTRA_URLS] = {url}
+    frontend.add_extra_js_url(hass, url)
+
+
 @callback
 def async_remove_panel(hass: HomeAssistant) -> None:
     """Take the dashboard out of the sidebar, on removal only.
@@ -144,3 +167,5 @@ def async_remove_panel(hass: HomeAssistant) -> None:
     """
     if PANEL_URL_PATH in hass.data.get("frontend_panels", {}):
         frontend.async_remove_panel(hass, PANEL_URL_PATH)
+    for url in hass.data.pop(_EXTRA_URLS, set()):
+        frontend.remove_extra_js_url(hass, url)

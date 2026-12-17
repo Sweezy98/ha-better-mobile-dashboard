@@ -20,12 +20,31 @@ export const PAGE_ICONS: Record<PageId, string> = {
   system: 'mdi:cog',
 };
 
-const StyledNav = styled.nav`
+/**
+ * The bottom of the screen, edge to edge: the bar, and the strip under it.
+ *
+ * Opaque where it matters and in the way of every touch. Content scrolled
+ * under it fades out and cannot be tapped through it -- not through the gap
+ * around the bar, and not in the strip at the very bottom where Android's
+ * gesture bar starts "go home": a swipe that began there once pressed the
+ * tile scrolled behind it.
+ */
+export const StyledDock = styled.div`
   position: absolute;
-  left: max(${u(1)}, env(safe-area-inset-left));
-  right: max(${u(1)}, env(safe-area-inset-right));
-  bottom: max(${u(1)}, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 10;
+  padding: ${u(1.8)} max(${u(1)}, env(safe-area-inset-left)) max(${u(1.4)}, calc(env(safe-area-inset-bottom) + ${u(0.5)}))
+    max(${u(1)}, env(safe-area-inset-right));
+  background: linear-gradient(to bottom, rgba(14, 14, 16, 0), rgba(14, 14, 16, 0.88) ${u(1.8)}, rgba(14, 14, 16, 0.97));
+  /* Swipes that start here are the system's or nobody's: never a scroll of
+     the page, never a tap on what is behind. */
+  touch-action: none;
+`;
+
+const StyledNav = styled.nav`
+  position: relative;
   max-width: ${u(40)};
   margin: 0 auto;
   display: flex;
@@ -108,9 +127,17 @@ const BottomNav: React.FC<{ pages: PageId[] }> = ({ pages }) => {
         </StyledItem>
       ))}
       {more.length > 0 && (
-        <StyledItem type='button' aria-current={moreActive ? 'page' : undefined} onClick={() => openSheet({ kind: 'more' })}>
-          <Icon className='icon' icon={moreActive ? PAGE_ICONS[page] : 'mdi:dots-horizontal'} />
-          <span className='label'>{moreActive ? t(`page_${page}`) : t('more')}</span>
+        // Always "More", whatever is open behind it: the place where the other
+        // pages are must not change its name. Lit while one of them is open;
+        // the list marks which.
+        <StyledItem
+          type='button'
+          aria-current={moreActive ? 'page' : undefined}
+          aria-haspopup='dialog'
+          onClick={() => openSheet({ kind: 'more' })}
+        >
+          <Icon className='icon' icon='mdi:dots-horizontal' />
+          <span className='label'>{t('more')}</span>
           {moreBadge && <span className='dot' />}
         </StyledItem>
       )}

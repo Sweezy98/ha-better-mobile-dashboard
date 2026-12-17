@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import styled from 'styled-components';
 import { u } from '../../theme/theme';
 import backgroundUrl from '../../assets/background.jpg';
-import BottomNav from './BottomNav';
+import BottomNav, { StyledDock } from './BottomNav';
 import EditBar from './EditBar';
 import SheetHost from '../sheets/SheetHost';
 import ConnectionBanner from './ConnectionBanner';
@@ -46,7 +46,7 @@ const StyledScroll = styled.main`
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
-  padding: max(${u(1)}, env(safe-area-inset-top)) var(--page-pad) calc(${u(9)} + env(safe-area-inset-bottom));
+  padding: max(${u(1)}, env(safe-area-inset-top)) var(--page-pad) calc(${u(10.5)} + env(safe-area-inset-bottom));
   scrollbar-width: none;
 
   &::-webkit-scrollbar {
@@ -84,7 +84,7 @@ const PAGES: Record<PageId, React.FC> = {
 const Shell: React.FC = () => {
   const t = useT();
   const { view, error, layout } = useLayoutContext();
-  const { page, room } = useUi();
+  const { page, room, editing } = useUi();
   const scroll = useRef<HTMLElement>(null);
   const positions = useRef(new Map<string, number>());
   const pages = useMemo(() => layout.pages.filter(id => !layout.hidden_pages.includes(id)), [layout.pages, layout.hidden_pages]);
@@ -121,8 +121,7 @@ const Shell: React.FC = () => {
         <Page key={current} />
       </StyledScroll>
       <ConnectionBanner />
-      <BottomNav pages={pages} />
-      <EditBar />
+      <StyledDock>{editing ? <EditBar /> : <BottomNav pages={pages} />}</StyledDock>
       <SheetHost pages={pages} onPage={goTo} />
     </StyledShell>
   );

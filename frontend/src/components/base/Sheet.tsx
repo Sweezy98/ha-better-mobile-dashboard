@@ -140,6 +140,11 @@ const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, ch
     const dialog = ref.current;
     if (!dialog) return;
     if (!dialog.open) dialog.showModal();
+    // Focus on the sheet itself, not on its first button, which showModal()
+    // picks: a ring round "Media" as the More list opens reads as a choice
+    // already made. (React's autoFocus calls focus() before showModal(), which
+    // then moves it again.)
+    dialog.focus({ preventScroll: true });
     // Back closes the sheet; closing it any other way takes that step back.
     const release = pushBack(() => close.current());
     return () => {
@@ -167,6 +172,7 @@ const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, ch
   return (
     <StyledDialog
       ref={ref}
+      tabIndex={-1}
       data-on={onColor ? 'true' : undefined}
       style={{
         transform: drag ? `translateY(${drag}px)` : undefined,

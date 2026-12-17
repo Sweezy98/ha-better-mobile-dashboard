@@ -26,9 +26,14 @@ Home Assistant.
 
 ## The pages
 
-Up to five pages sit in the bottom bar; with more, the fifth place is **More**. A page with
+Up to five pages sit in the bottom bar; with more, the fifth place is **More** — always called
+that, lit while one of its pages is open, with the open one ticked in its list. A page with
 something to tell you wears a dot: a window open (security), the alarm going off, an update
 waiting (system), a ring at the door in the last minutes (intercom).
+
+The bar sits in a dock that reaches the bottom edge of the screen: what scrolls under it fades
+out and cannot be touched through it — so the swipe up from Android's gesture bar to leave the
+app never presses a tile behind the bar.
 
 ### Home
 
@@ -84,7 +89,7 @@ themselves — a doorbell event, or a camera with a lock or door-opener button o
 Notifications to read and dismiss, **updates** to install (admins), **batteries** at or under
 your threshold — the emptiest first, also those integrations file as diagnostics — System
 Monitor's processor, memory and disk, who is where, and the dashboard's own settings: customise,
-**open on start**, reload, and restarting Home Assistant (admins, on a second tap).
+**open on start** (see below), reload, and restarting Home Assistant (admins, on a second tap).
 
 ## Tiles and details
 
@@ -133,9 +138,23 @@ Every change is saved within a second, for you, and reaches your other devices a
 2. Install **Better Mobile Dashboard**, then restart Home Assistant.
 3. **Settings → Devices & services → Add integration → Better Mobile Dashboard.**
 
-**Mobile** now appears in the sidebar for every user. In the companion app, open it and turn on
-**Open on start** on its System page to land on it every time (Home Assistant's own profile page
-cannot choose a custom panel as the start page; this sets the same setting).
+**Mobile** now appears in the sidebar for every user.
+
+### Opening on start
+
+On the dashboard's System page:
+
+- **Open on start on this device** — only the phone, app or browser you switch it on in. Turn it
+  on in the companion app on your phone and in the desktop app, and the browser on your laptop
+  still opens your usual dashboard. It acts when Home Assistant is opened at its address (the app
+  starting, a bookmark of the server); a link to another page, or a reload of one, is left alone.
+- **Open on start on all my devices** — Home Assistant's own start page, for your user. (Its
+  profile page cannot choose a custom panel; this sets the same setting.)
+
+Home Assistant's start page is per user or for everyone, so it cannot tell a phone from the same
+person's laptop. The per-device switch is a small script the integration loads into Home
+Assistant's pages, which moves the first page of a start to the dashboard on the devices that
+asked for it.
 
 ### Manually
 

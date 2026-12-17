@@ -25,6 +25,7 @@ import { openEntity, openSheet } from '../layout/ui';
 import { batteryLevel, domainOf, findEntities, isListedDiagnostic, systemStats } from '../lib/entities';
 import { entityPicture, formatState, relativeTime } from '../lib/format';
 import { reloadDashboard } from '../lib/reload';
+import { setStartsHere, startsHere } from '../lib/startPage';
 import theme from '../theme/theme';
 
 const StyledList = styled(StyledCard)`
@@ -161,6 +162,7 @@ const SystemPage: React.FC = () => {
   const notifications = useNotifications();
   const now = useNow();
   const [startPage, setStartPage] = useStartPage();
+  const [startHere, setStartHere] = useState(startsHere);
   const [restartArmed, setRestartArmed] = useState(false);
   const user = useHassSelector(hass => hass.user?.name ?? '', '');
 
@@ -298,6 +300,20 @@ const SystemPage: React.FC = () => {
               <Icon icon='mdi:chevron-right' />
             </span>
           </StyledRowButton>
+          <StyledRow>
+            <span className='icon'>
+              <Icon icon='mdi:cellphone-arrow-down' />
+            </span>
+            <span className='text'>
+              <span className='name'>{t('start_here')}</span>
+              <span className='sub' style={{ whiteSpace: 'normal' }}>
+                {startPage ? t('start_here_overridden') : t('start_here_hint')}
+              </span>
+            </span>
+            <span className='end'>
+              <Switch checked={startHere} onChange={value => setStartHere(setStartsHere(value))} label={t('start_here')} />
+            </span>
+          </StyledRow>
           {startPage !== null && (
             <StyledRow>
               <span className='icon'>
@@ -305,7 +321,9 @@ const SystemPage: React.FC = () => {
               </span>
               <span className='text'>
                 <span className='name'>{t('start_page')}</span>
-                <span className='sub'>{t('start_page_hint')}</span>
+                <span className='sub' style={{ whiteSpace: 'normal' }}>
+                  {t('start_page_hint')}
+                </span>
               </span>
               <span className='end'>
                 <Switch checked={startPage} onChange={setStartPage} label={t('start_page')} />

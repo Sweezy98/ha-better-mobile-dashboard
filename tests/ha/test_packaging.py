@@ -141,6 +141,16 @@ def test_images_are_as_they_were_made() -> None:
     assert not stamped, stamped
 
 
+def test_the_start_script_and_the_app_share_one_key() -> None:
+    """The System page's switch writes the flag the start script reads."""
+    script = (COMPONENT / "www" / "better_mobile_dashboard_start.js").read_text()
+    app = (REPO / "frontend" / "src" / "lib" / "startPage.ts").read_text()
+    key = re.search(r"START_HERE_KEY = '([^']+)'", app).group(1)
+    assert f'"{key}"' in script
+    # And it opens the panel this integration registers.
+    assert '"/better-mobile-dashboard"' in script
+
+
 def test_every_frontend_string_has_a_german_twin() -> None:
     """Checked by vitest as well; here so a Python-only run catches it too."""
     source = (REPO / "frontend" / "src" / "lib" / "i18n.ts").read_text()

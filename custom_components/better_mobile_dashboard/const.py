@@ -22,9 +22,13 @@ APP_URL: Final = f"/{DOMAIN}/app"
 APP_DIR: Final = "frontend"
 APP_ENTRY: Final = "better_mobile_dashboard.js"
 
-# The brand icon, for cores older than 2026.3 that do not read the brand folder.
+# Loose files served one by one: the brand icon, for cores older than 2026.3
+# that do not read the brand folder, and the start script -- loaded into every
+# page Home Assistant serves, it opens the dashboard on start on the devices
+# that asked for it (see www/better_mobile_dashboard_start.js).
 STATIC_URL: Final = f"/{DOMAIN}/static"
 BRAND_ICON_FILE: Final = "brand/icon.png"
+START_FILE: Final = "www/better_mobile_dashboard_start.js"
 
 STORAGE_KEY: Final = DOMAIN
 STORAGE_VERSION: Final = 1

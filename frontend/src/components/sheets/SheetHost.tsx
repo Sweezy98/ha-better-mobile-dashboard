@@ -80,20 +80,28 @@ const StyledForecast = styled.div`
 /** The pages that did not fit in the bar. */
 const MoreSheet: React.FC<{ pages: PageId[]; onPage: (page: PageId) => void }> = ({ pages, onPage }) => {
   const t = useT();
+  const { page: current } = useUi();
   const { more } = splitNav(pages, MAX_NAV_PAGES);
   return (
     <Sheet open onClose={closeSheet} title={t('more')}>
       <StyledList>
         {more.map(page => (
-          <StyledRowButton key={page} onClick={() => onPage(page)}>
-            <span className='icon'>
+          <StyledRowButton key={page} aria-current={page === current ? 'page' : undefined} onClick={() => onPage(page)}>
+            <span
+              className='icon'
+              style={
+                page === current ? { color: '#fff', background: `color-mix(in srgb, ${theme.colors.accent} 30%, transparent)` } : undefined
+              }
+            >
               <Icon icon={PAGE_ICONS[page]} />
             </span>
             <span className='text'>
-              <span className='name'>{t(`page_${page}`)}</span>
+              <span className='name' style={page === current ? { fontWeight: 600 } : undefined}>
+                {t(`page_${page}`)}
+              </span>
             </span>
-            <span className='end'>
-              <Icon icon='mdi:chevron-right' />
+            <span className='end' style={page === current ? { color: theme.colors.accent } : undefined}>
+              <Icon icon={page === current ? 'mdi:check' : 'mdi:chevron-right'} />
             </span>
           </StyledRowButton>
         ))}
