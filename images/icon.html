@@ -1,0 +1,77 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: transparent; overflow: hidden; }
+  body { width: 100vw; height: 100vh; }
+  svg { width: 100vw; height: 100vh; display: block; }
+</style>
+</head>
+<body>
+<!--
+  Better Wall Dashboard's icon, held upright: the same dark squircle, the
+  same cool-to-warm ring and "day" gradient on the one bold outline -- here
+  a phone, with the temperature graph on top, two tiles (one lit) and the
+  bottom bar the dashboard is navigated by.
+
+  Rendered by scripts/make_brand_images.sh; the SVG scales to the window.
+-->
+<svg viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512">
+      <stop offset="0"    stop-color="#122534"/>
+      <stop offset="0.55" stop-color="#0d1b2a"/>
+      <stop offset="1"    stop-color="#0f141c"/>
+    </linearGradient>
+    <linearGradient id="day" gradientUnits="userSpaceOnUse" x1="150" y1="430" x2="362" y2="82">
+      <stop offset="0"    stop-color="#4aa8e0"/>
+      <stop offset="0.5"  stop-color="#ffd27a"/>
+      <stop offset="1"    stop-color="#ffb43c"/>
+    </linearGradient>
+    <radialGradient id="bloom" cx="0.62" cy="0.56" r="0.5">
+      <stop offset="0"   stop-color="#ffc768" stop-opacity=".40"/>
+      <stop offset="0.6" stop-color="#ff9c2e" stop-opacity=".10"/>
+      <stop offset="1"   stop-color="#ff9c2e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="40" y1="40" x2="472" y2="472">
+      <stop offset="0"   stop-color="#5bc8ff" stop-opacity=".62"/>
+      <stop offset="0.6" stop-color="#5bc8ff" stop-opacity=".18"/>
+      <stop offset="1"   stop-color="#ffb43c" stop-opacity=".38"/>
+    </linearGradient>
+    <linearGradient id="graphfill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4aa8e0" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#4aa8e0" stop-opacity=".05"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="126" fill="url(#plate)"/>
+  <rect x="16" y="16" width="480" height="480" rx="126" fill="none" stroke="url(#ring)" stroke-width="8"/>
+  <circle cx="300" cy="290" r="170" fill="url(#bloom)"/>
+
+  <!-- The phone. -->
+  <rect x="150" y="76" width="212" height="360" rx="40"
+        fill="#0b141d" fill-opacity=".6" stroke="url(#day)" stroke-width="20"/>
+
+  <!-- The glance card: a room's day of temperature. -->
+  <rect x="180" y="114" width="152" height="84" rx="16" fill="#16283a"/>
+  <path d="M180 170 C 198 170, 204 146, 222 146 C 240 146, 250 172, 274 164 C 296 156, 310 150, 332 156 L 332 182 Q 332 198 316 198 L 196 198 Q 180 198 180 182 Z"
+        fill="url(#graphfill)"/>
+  <path d="M184 168 C 198 170, 204 146, 222 146 C 240 146, 250 172, 274 164 C 296 156, 310 150, 328 155"
+        stroke="#4aa8e0" stroke-width="9" stroke-linecap="round" fill="none"/>
+
+  <!-- Two tiles, one lit. -->
+  <rect x="180" y="216" width="68" height="76" rx="16" fill="#ffb43c"/>
+  <circle cx="214" cy="245" r="13" fill="#fff4d6"/>
+  <path d="M207 266 h 14" stroke="#fff4d6" stroke-width="7" stroke-linecap="round"/>
+  <rect x="264" y="216" width="68" height="76" rx="16" fill="#16283a" stroke="#7fd2ff" stroke-opacity=".5" stroke-width="5"/>
+
+  <!-- The bottom bar, its first page chosen. -->
+  <rect x="180" y="356" width="152" height="44" rx="22" fill="#16283a"/>
+  <rect x="188" y="364" width="44" height="28" rx="14" fill="#4aa8e0" fill-opacity=".75"/>
+  <circle cx="262" cy="378" r="7" fill="#7fd2ff" fill-opacity=".6"/>
+  <circle cx="296" cy="378" r="7" fill="#7fd2ff" fill-opacity=".6"/>
+</svg>
+</body>
+</html>

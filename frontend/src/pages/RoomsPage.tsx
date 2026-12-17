@@ -1,0 +1,173 @@
+import { useEffect, useMemo } from 'react';
+import styled from 'styled-components';
+import { u } from '../theme/theme';
+import { PageHeader, StyledPage } from '../components/app/PageFrame';
+import RoomCard from '../components/cards/RoomCard';
+import Tile from '../components/tiles/Tile';
+import Icon from '../components/base/Icon';
+import Reading from '../components/cards/Reading';
+import { StyledCard, StyledEmpty, StyledPill, StyledSection, StyledSectionHead } from '../components/base/ui';
+import { useHassSelector } from '../ha/store';
+import { useIdList } from '../hooks/useIdList';
+import { useT } from '../lib/i18n';
+import { useLayoutContext } from '../layout/LayoutProvider';
+import { openRoom, useUi } from '../layout/ui';
+import { GROUPS, areaEntities, groupByFloor, isActive, orderedAreas, type Group } from '../lib/entities';
+import { areaIndex } from '../lib/areaIndex';
+import { turn } from '../lib/actions';
+import { pushBack } from '../lib/back';
+import theme from '../theme/theme';
+
+const StyledGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(${u(14.5)}, 1fr));
+  gap: ${u(0.9)};
+`;
+
+const StyledReadings = styled(StyledCard)`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(${u(13)}, 1fr));
+  gap: ${u(0.2)} ${u(1)};
+  padding: ${u(0.6)} ${u(1.2)};
+`;
+
+/** Every room, under its floor when the user kept Home Assistant's order. */
+const RoomList: React.FC = () => {
+  const t = useT();
+  const { editing } = useUi();
+  const { layout } = useLayoutContext();
+  const hiddenRooms = useMemo(() => new Set(layout.rooms.hidden), [layout.rooms.hidden]);
+  const ids = useIdList(hass => orderedAreas(hass, layout.rooms.order, hiddenRooms, editing).map(area => area.area_id));
+  const areas = useHassSelector(hass => hass.areas, {});
+  const floors = useHassSelector(hass => hass.floors, {});
+  const groups = useMemo(
+    () => groupByFloor(ids.map(id => areas[id]).filter(Boolean), { areas, floors, entities: {}, devices: {} }),
+    [ids, areas, floors]
+  );
+  if (!ids.length) return <StyledEmpty>{t('rooms_empty')}</StyledEmpty>;
+  // Grouped only while the order is Home Assistant's: rooms the user moved
+  // between floors would otherwise split a floor in two.
+  const grouped = !layout.rooms.order.length && groups.some(group => group.floor);
+  if (!grouped) {
+    return (
+      <StyledGrid>
+        {ids.map(id => (
+          <RoomCard key={id} areaId={id} order={ids} />
+        ))}
+      </StyledGrid>
+    );
+  }
+  return (
+    <>
+      {groups.map(group => (
+        <StyledSection key={group.floor?.floor_id ?? 'none'}>
+          <StyledSectionHead>
+            {group.floor?.icon && <Icon icon={group.floor.icon} />}
+            <h2>{group.floor?.name ?? t('no_area')}</h2>
+          </StyledSectionHead>
+          <StyledGrid>
+            {group.areas.map(area => (
+              <RoomCard key={area.area_id} areaId={area.area_id} order={ids} />
+            ))}
+          </StyledGrid>
+        </StyledSection>
+      ))}
+    </>
+  );
+};
+
+const GROUP_ICONS: Record<Group, string> = {
+  lights: 'mdi:lightbulb-group',
+  switches: 'mdi:toggle-switch-variant',
+  climate: 'mdi:thermostat',
+  covers: 'mdi:window-shutter',
+  media: 'mdi:play-circle',
+  security: 'mdi:shield-home',
+  cameras: 'mdi:cctv',
+  scenes: 'mdi:palette',
+  appliances: 'mdi:robot-vacuum',
+  other: 'mdi:dots-grid',
+  sensors: 'mdi:gauge',
+};
+
+/** One room: its devices by kind, lights first, readings last. */
+export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBack?: () => void }> = ({ areaId, title, onBack }) => {
+  const t = useT();
+  const { editing } = useUi();
+  const { hidden } = useLayoutContext();
+  const area = useHassSelector(hass => (areaId ? hass.areas[areaId] : undefined), undefined);
+  const visible = useMemo(() => (editing ? new Set<string>() : hidden), [editing, hidden]);
+  const joined = useIdList(hass => {
+    const groups = areaEntities(areaId, hass, hass.states, visible, areaId ? areaIndex(hass).get(areaId) : undefined);
+    return GROUPS.flatMap(group => (groups.get(group) ?? []).map(id => `${group}:${id}`));
+  });
+  const byGroup = useMemo(() => {
+    const map = new Map<Group, string[]>();
+    for (const item of joined) {
+      const [group, id] = item.split(':') as [Group, string];
+      map.set(group, [...(map.get(group) ?? []), id]);
+    }
+    return map;
+  }, [joined]);
+  const lights = byGroup.get('lights') ?? [];
+  const lightsOn = useHassSelector(hass => lights.filter(id => isActive(hass.states[id])).length, 0);
+
+  return (
+    <StyledPage>
+      <PageHeader title={title ?? area?.name ?? t('unassigned')} onBack={onBack} />
+      {!joined.length && <StyledEmpty>{t('room_empty')}</StyledEmpty>}
+      {GROUPS.filter(group => byGroup.has(group)).map(group => (
+        <StyledSection key={group}>
+          <StyledSectionHead>
+            <Icon icon={GROUP_ICONS[group]} />
+            <h2>{t(group === 'appliances' ? 'appliances' : group)}</h2>
+            {group === 'lights' && lights.length > 1 && (
+              <StyledPill type='button' $tint={theme.colors.warm} onClick={() => void turn(lights, lightsOn === 0)}>
+                {lightsOn ? t('all_off') : t('all_on')}
+              </StyledPill>
+            )}
+          </StyledSectionHead>
+          {group === 'sensors' ? (
+            <StyledReadings>
+              {(byGroup.get(group) ?? []).map(id => (
+                <Reading key={id} entityId={id} />
+              ))}
+            </StyledReadings>
+          ) : (
+            <StyledGrid>
+              {(byGroup.get(group) ?? []).map(id => (
+                <Tile key={id} entityId={id} />
+              ))}
+            </StyledGrid>
+          )}
+        </StyledSection>
+      ))}
+    </StyledPage>
+  );
+};
+
+const RoomsPage: React.FC = () => {
+  const t = useT();
+  const { room } = useUi();
+  // The phone's back gesture leaves the room, not the dashboard.
+  useEffect(() => {
+    if (!room) return;
+    return pushBack(() => openRoom(null));
+  }, [room]);
+  if (room)
+    return (
+      <RoomDetail
+        areaId={room === '__none__' ? null : room}
+        title={room === '__none__' ? t('unassigned') : undefined}
+        onBack={() => openRoom(null)}
+      />
+    );
+  return (
+    <StyledPage>
+      <PageHeader title={t('page_rooms')} />
+      <RoomList />
+    </StyledPage>
+  );
+};
+
+export default RoomsPage;

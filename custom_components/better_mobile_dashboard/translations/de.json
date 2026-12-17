@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Better Mobile Dashboard",
+        "description": "Fügt **Mobile** zur Seitenleiste hinzu: ein Dashboard für Smartphones, aufgebaut aus deinen Bereichen und Geräten. Jeder Benutzer richtet es auf seinem eigenen Handy ein."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Better Mobile Dashboard ist bereits eingerichtet."
+    }
+  }
+}

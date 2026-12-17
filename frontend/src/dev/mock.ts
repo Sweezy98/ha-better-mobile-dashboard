@@ -1,0 +1,447 @@
+/**
+ * A made-up house, for the dev server's `?mock` and for screenshots: no
+ * Home Assistant needed. Services change its states as the real thing
+ * would, closely enough to see the dashboard respond.
+ */
+import type { Connection } from 'home-assistant-js-websocket';
+import type { AreaEntry, DeviceEntry, EntityEntry, FloorEntry, Hass, HassEntity } from '../ha/types';
+import { DEFAULT_LAYOUT, type Layout } from '../layout/types';
+
+const now = new Date();
+const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
+
+const floors: Record<string, FloorEntry> = {
+  upstairs: { floor_id: 'upstairs', name: 'Upstairs', level: 1, icon: 'mdi:home-floor-1' },
+  ground: { floor_id: 'ground', name: 'Ground floor', level: 0, icon: 'mdi:home-floor-0' },
+};
+
+const area = (area_id: string, name: string, icon: string, floor_id: string): AreaEntry => ({
+  area_id,
+  name,
+  icon,
+  floor_id,
+  picture: null,
+});
+const areas: Record<string, AreaEntry> = {
+  living_room: area('living_room', 'Living room', 'mdi:sofa', 'ground'),
+  kitchen: area('kitchen', 'Kitchen', 'mdi:countertop', 'ground'),
+  hallway: area('hallway', 'Hallway', 'mdi:door', 'ground'),
+  bedroom: area('bedroom', 'Bedroom', 'mdi:bed-king', 'upstairs'),
+  office: area('office', 'Office', 'mdi:desk', 'upstairs'),
+  bathroom: area('bathroom', 'Bathroom', 'mdi:shower', 'upstairs'),
+};
+
+const states: Record<string, HassEntity> = {};
+const entities: Record<string, EntityEntry> = {};
+const devices: Record<string, DeviceEntry> = {};
+
+function add(
+  entity_id: string,
+  state: string,
+  attributes: HassEntity['attributes'],
+  where: { area?: string; device?: string; platform?: string; key?: string; category?: 'diagnostic' } = {}
+) {
+  states[entity_id] = { entity_id, state, attributes, last_changed: ago(Math.round(Math.random() * 300)), last_updated: ago(1) };
+  entities[entity_id] = {
+    entity_id,
+    area_id: where.device ? null : (where.area ?? null),
+    device_id: where.device ?? null,
+    platform: where.platform ?? 'demo',
+    translation_key: where.key,
+    entity_category: where.category ?? null,
+  };
+  if (where.device && !devices[where.device]) {
+    devices[where.device] = { id: where.device, area_id: where.area ?? null, name: where.device, name_by_user: null };
+  }
+}
+
+const light = (id: string, name: string, areaId: string, on: boolean, brightness = 180, rgb?: number[]) =>
+  add(
+    `light.${id}`,
+    on ? 'on' : 'off',
+    {
+      friendly_name: name,
+      supported_color_modes: rgb ? ['rgb', 'color_temp'] : ['brightness'],
+      ...(on ? { brightness, ...(rgb ? { rgb_color: rgb } : {}) } : {}),
+      min_color_temp_kelvin: 2200,
+      max_color_temp_kelvin: 6500,
+    },
+    { area: areaId }
+  );
+
+light('living_room_ceiling', 'Living room Ceiling light', 'living_room', true, 200);
+light('living_room_floor_lamp', 'Living room Floor lamp', 'living_room', true, 90, [255, 120, 60]);
+light('kitchen_spots', 'Kitchen Spots', 'kitchen', false);
+light('kitchen_counter', 'Kitchen Counter strip', 'kitchen', true, 160);
+light('bedroom_bedside', 'Bedroom Bedside lamp', 'bedroom', false);
+light('bedroom_ceiling', 'Bedroom Ceiling', 'bedroom', false);
+light('office_desk', 'Office Desk lamp', 'office', true, 230);
+light('hallway', 'Hallway Light', 'hallway', false);
+add('switch.coffee_machine', 'on', { friendly_name: 'Kitchen Coffee machine', device_class: 'outlet' }, { area: 'kitchen' });
+add('fan.bedroom', 'off', { friendly_name: 'Bedroom Ceiling fan', percentage: 0, percentage_step: 33 }, { area: 'bedroom' });
+
+const sensor = (id: string, name: string, areaId: string, deviceClass: string, value: string, unit: string) =>
+  add(
+    `sensor.${id}`,
+    value,
+    { friendly_name: name, device_class: deviceClass, unit_of_measurement: unit, state_class: 'measurement' },
+    { area: areaId }
+  );
+sensor('living_room_temperature', 'Living room Temperature', 'living_room', 'temperature', '21.4', '°C');
+sensor('living_room_humidity', 'Living room Humidity', 'living_room', 'humidity', '46', '%');
+sensor('kitchen_temperature', 'Kitchen Temperature', 'kitchen', 'temperature', '22.1', '°C');
+sensor('bedroom_temperature', 'Bedroom Temperature', 'bedroom', 'temperature', '19.2', '°C');
+sensor('bedroom_humidity', 'Bedroom Humidity', 'bedroom', 'humidity', '51', '%');
+sensor('office_temperature', 'Office Temperature', 'office', 'temperature', '20.6', '°C');
+sensor('office_co2', 'Office CO2', 'office', 'carbon_dioxide', '820', 'ppm');
+sensor('bathroom_temperature', 'Bathroom Temperature', 'bathroom', 'temperature', '23.0', '°C');
+sensor('bathroom_humidity', 'Bathroom Humidity', 'bathroom', 'humidity', '68', '%');
+
+add(
+  'climate.living_room',
+  'heat',
+  {
+    friendly_name: 'Living room Thermostat',
+    hvac_modes: ['off', 'heat', 'auto'],
+    hvac_action: 'heating',
+    temperature: 22,
+    current_temperature: 21.4,
+    min_temp: 7,
+    max_temp: 30,
+    target_temp_step: 0.5,
+  },
+  { area: 'living_room' }
+);
+add(
+  'climate.bedroom',
+  'heat',
+  {
+    friendly_name: 'Bedroom Thermostat',
+    hvac_modes: ['off', 'heat'],
+    hvac_action: 'idle',
+    temperature: 19,
+    current_temperature: 19.2,
+    min_temp: 7,
+    max_temp: 30,
+  },
+  { area: 'bedroom' }
+);
+add(
+  'cover.living_room_blinds',
+  'open',
+  { friendly_name: 'Living room Blinds', device_class: 'blind', current_position: 70, supported_features: 15 },
+  { area: 'living_room' }
+);
+add(
+  'cover.bedroom_shutter',
+  'closed',
+  { friendly_name: 'Bedroom Shutter', device_class: 'shutter', current_position: 0, supported_features: 15 },
+  { area: 'bedroom' }
+);
+add('cover.garage_door', 'closed', { friendly_name: 'Garage door', device_class: 'garage', supported_features: 3 }, { area: 'hallway' });
+add(
+  'media_player.living_room_speaker',
+  'playing',
+  {
+    friendly_name: 'Living room Speaker',
+    media_title: 'Clair de Lune',
+    media_artist: 'Claude Debussy',
+    volume_level: 0.32,
+    supported_features: 4 | 8 | 16 | 32 | 128 | 256 | 1 | 16384,
+  },
+  { area: 'living_room' }
+);
+add(
+  'media_player.bedroom_tv',
+  'off',
+  { friendly_name: 'Bedroom TV', device_class: 'tv', supported_features: 128 | 256 },
+  { area: 'bedroom' }
+);
+add('binary_sensor.office_window', 'on', { friendly_name: 'Office Window', device_class: 'window' }, { area: 'office' });
+add('binary_sensor.bedroom_window', 'off', { friendly_name: 'Bedroom Window', device_class: 'window' }, { area: 'bedroom' });
+add('binary_sensor.front_door', 'off', { friendly_name: 'Front door', device_class: 'door' }, { area: 'hallway' });
+add('binary_sensor.hallway_motion', 'on', { friendly_name: 'Hallway Motion', device_class: 'motion' }, { area: 'hallway' });
+add('binary_sensor.kitchen_motion', 'off', { friendly_name: 'Kitchen Motion', device_class: 'motion' }, { area: 'kitchen' });
+add('lock.back_door', 'locked', { friendly_name: 'Back door', supported_features: 0 }, { area: 'hallway' });
+add(
+  'alarm_control_panel.house',
+  'disarmed',
+  { friendly_name: 'House alarm', supported_features: 1 | 2 | 4, code_format: 'number', code_arm_required: false },
+  {}
+);
+add('vacuum.robot', 'docked', { friendly_name: 'Robot vacuum' }, { area: 'living_room' });
+add('scene.movie_night', 'unknown', { friendly_name: 'Movie night', icon: 'mdi:movie-open' }, {});
+add('scene.good_morning', 'unknown', { friendly_name: 'Good morning', icon: 'mdi:weather-sunset-up' }, {});
+add('script.leave_home', 'off', { friendly_name: 'Leave home', icon: 'mdi:exit-run' }, {});
+add('input_boolean.guest_mode', 'off', { friendly_name: 'Guest mode', icon: 'mdi:account-multiple' }, {});
+
+// The doorbell: an event, a camera and a lock on one device.
+add(
+  'event.front_door_ring',
+  ago(42),
+  { friendly_name: 'Front door Ring', device_class: 'doorbell' },
+  { device: 'Front door intercom', area: 'hallway' }
+);
+add(
+  'camera.front_door',
+  'idle',
+  { friendly_name: 'Front door Camera', entity_picture: '/mock-camera.svg' },
+  { device: 'Front door intercom', area: 'hallway' }
+);
+add(
+  'lock.front_door',
+  'locked',
+  { friendly_name: 'Front door Door opener', supported_features: 1 },
+  { device: 'Front door intercom', area: 'hallway' }
+);
+add('camera.garden', 'idle', { friendly_name: 'Garden', entity_picture: '/mock-camera.svg' }, {});
+
+add(
+  'weather.home',
+  'partlycloudy',
+  {
+    friendly_name: 'Home',
+    temperature: 4.2,
+    temperature_unit: '°C',
+    humidity: 81,
+    wind_speed: 12,
+    wind_speed_unit: 'km/h',
+    supported_features: 1,
+  },
+  {}
+);
+add('sun.sun', 'above_horizon', { friendly_name: 'Sun' }, {});
+add('person.jakob', 'home', { friendly_name: 'Jakob' }, {});
+add('person.anna', 'not_home', { friendly_name: 'Anna' }, {});
+add(
+  'update.home_assistant_core',
+  'on',
+  { friendly_name: 'Home Assistant Core', title: 'Home Assistant Core', installed_version: '2026.12.1', latest_version: '2026.12.2' },
+  {}
+);
+add('update.zigbee2mqtt', 'off', { friendly_name: 'Zigbee2MQTT', installed_version: '2.7.0', latest_version: '2.7.0' }, {});
+add(
+  'sensor.front_door_battery',
+  '12',
+  { friendly_name: 'Front door Battery', device_class: 'battery', unit_of_measurement: '%' },
+  { area: 'hallway', category: 'diagnostic' }
+);
+add(
+  'sensor.office_window_battery',
+  '64',
+  { friendly_name: 'Office Window Battery', device_class: 'battery', unit_of_measurement: '%' },
+  { area: 'office', category: 'diagnostic' }
+);
+add(
+  'sensor.system_monitor_processor_use',
+  '7',
+  { friendly_name: 'Processor use', unit_of_measurement: '%', icon: 'mdi:cpu-64-bit' },
+  { platform: 'systemmonitor', key: 'processor_use' }
+);
+add(
+  'sensor.system_monitor_memory_usage',
+  '41.3',
+  { friendly_name: 'Memory usage', unit_of_measurement: '%', icon: 'mdi:memory' },
+  { platform: 'systemmonitor', key: 'memory_use_percent' }
+);
+add(
+  'sensor.system_monitor_disk_usage',
+  '28.7',
+  { friendly_name: 'Disk usage', unit_of_measurement: '%', icon: 'mdi:harddisk' },
+  { platform: 'systemmonitor', key: 'disk_use_percent' }
+);
+
+const LABELS: Record<string, string> = {
+  on: 'On',
+  off: 'Off',
+  open: 'Open',
+  closed: 'Closed',
+  locked: 'Locked',
+  unlocked: 'Unlocked',
+  playing: 'Playing',
+  paused: 'Paused',
+  heat: 'Heat',
+  auto: 'Auto',
+  idle: 'Idle',
+  heating: 'Heating',
+  home: 'Home',
+  not_home: 'Away',
+  disarmed: 'Disarmed',
+  armed_home: 'Armed home',
+  armed_away: 'Armed away',
+  docked: 'Docked',
+  partlycloudy: 'Partly cloudy',
+  above_horizon: 'Above horizon',
+};
+
+function formatEntityState(entity: HassEntity, state = entity.state): string {
+  const domain = entity.entity_id.split('.')[0];
+  if (domain === 'binary_sensor') {
+    const cls = entity.attributes.device_class;
+    if (cls === 'window' || cls === 'door') return state === 'on' ? 'Open' : 'Closed';
+    if (cls === 'motion') return state === 'on' ? 'Detected' : 'Clear';
+  }
+  if (domain === 'sensor' && entity.attributes.unit_of_measurement) return `${state} ${entity.attributes.unit_of_measurement}`;
+  if (domain === 'event') return new Date(state).toLocaleTimeString();
+  return LABELS[state] ?? state;
+}
+
+let layout: Layout = {
+  ...DEFAULT_LAYOUT,
+  home: {
+    ...DEFAULT_LAYOUT.home,
+    favorites: ['light.living_room_floor_lamp', 'cover.living_room_blinds', 'climate.bedroom', 'lock.back_door'],
+    quick_actions: ['scene.good_morning', 'scene.movie_night', 'script.leave_home', 'input_boolean.guest_mode'],
+  },
+};
+let custom = false;
+
+type Listener = (message: unknown) => void;
+const layoutListeners = new Set<Listener>();
+
+let hass: Hass;
+let onChange: (hass: Hass) => void = () => undefined;
+
+function setState(entityId: string, state: string, attributes: Partial<HassEntity['attributes']> = {}) {
+  const old = states[entityId];
+  if (!old) return;
+  hass = {
+    ...hass,
+    states: {
+      ...hass.states,
+      [entityId]: { ...old, state, attributes: { ...old.attributes, ...attributes }, last_changed: new Date().toISOString() },
+    },
+  };
+  Object.assign(states, hass.states);
+  onChange(hass);
+}
+
+function callService(
+  _domain: string,
+  service: string,
+  data: Record<string, unknown> = {},
+  target: Record<string, unknown> = {}
+): Promise<unknown> {
+  const raw = target.entity_id ?? data.entity_id;
+  const ids = (Array.isArray(raw) ? raw : raw ? [raw] : []) as string[];
+  for (const id of ids) {
+    const entity = hass.states[id];
+    if (!entity) continue;
+    if (service === 'toggle')
+      setState(id, entity.state === 'on' ? 'off' : entity.state === 'off' ? 'on' : entity.state === 'open' ? 'closed' : 'open');
+    else if (service === 'turn_on')
+      setState(id, 'on', data.brightness_pct ? { brightness: Math.round((Number(data.brightness_pct) / 100) * 255) } : {});
+    else if (service === 'turn_off') setState(id, 'off');
+    else if (service === 'lock') setState(id, 'locked');
+    else if (service === 'unlock' || service === 'open') setState(id, 'unlocked');
+    else if (service === 'set_temperature') setState(id, entity.state, { temperature: data.temperature });
+    else if (service === 'set_hvac_mode') setState(id, String(data.hvac_mode));
+    else if (service === 'media_play_pause') setState(id, entity.state === 'playing' ? 'paused' : 'playing');
+    else if (service === 'volume_set') setState(id, entity.state, { volume_level: data.volume_level });
+    else if (service.startsWith('alarm_arm')) setState(id, service.replace('alarm_', 'armed_').replace('armed_arm_', 'armed_'));
+    else if (service === 'alarm_disarm') setState(id, 'disarmed');
+    else if (service === 'set_cover_position')
+      setState(id, Number(data.position) > 0 ? 'open' : 'closed', { current_position: data.position });
+  }
+  return Promise.resolve();
+}
+
+function history(entityIds: string[]) {
+  const result: Record<string, { s: string; lu: number }[]> = {};
+  for (const id of entityIds) {
+    const base = Number(hass.states[id]?.state) || 20;
+    const rows = [];
+    for (let i = 0; i <= 96; i++) {
+      const t = now.getTime() / 1000 - (96 - i) * 900;
+      rows.push({ s: (base + Math.sin(i / 9 + base) * 1.2 + Math.sin(i / 3) * 0.25).toFixed(2), lu: t });
+    }
+    result[id] = rows;
+  }
+  return result;
+}
+
+const connection = {
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+  subscribeMessage: (callback: Listener, message: { type: string }) => {
+    if (message.type === 'better_mobile_dashboard/subscribe') {
+      layoutListeners.add(callback);
+      callback({ layout, custom, is_admin: true });
+      return Promise.resolve(() => layoutListeners.delete(callback));
+    }
+    if (message.type === 'persistent_notification/subscribe') {
+      callback({
+        type: 'current',
+        notifications: {
+          backup: {
+            notification_id: 'backup',
+            title: 'Backup finished',
+            message: 'The nightly backup completed in 4 minutes.',
+            created_at: ago(95),
+          },
+        },
+      });
+    }
+    if (message.type === 'weather/subscribe_forecast') {
+      const conditions = ['partlycloudy', 'rainy', 'cloudy', 'sunny', 'snowy', 'sunny', 'cloudy'];
+      callback({
+        forecast: conditions.map((condition, day) => ({
+          datetime: new Date(now.getTime() + day * 86_400_000).toISOString(),
+          condition,
+          temperature: 6 - day + (day % 2) * 3,
+          templow: -1 - (day % 3),
+          precipitation_probability: condition === 'rainy' || condition === 'snowy' ? 70 : 10,
+        })),
+      });
+    }
+    return Promise.resolve(() => undefined);
+  },
+} as unknown as Connection;
+
+export function createMockHass(listener: (hass: Hass) => void): Hass {
+  onChange = listener;
+  hass = {
+    states: { ...states },
+    entities,
+    devices,
+    areas,
+    floors,
+    user: { id: 'mock', name: 'Jakob Huber', is_admin: true },
+    language: new URLSearchParams(location.search).get('lang') ?? 'en',
+    config: { unit_system: { temperature: '°C' } },
+    connection,
+    callService,
+    callWS: <T>(message: { type: string; [key: string]: unknown }): Promise<T> => {
+      switch (message.type) {
+        case 'history/history_during_period':
+          return Promise.resolve(history(message.entity_ids as string[]) as T);
+        case 'better_mobile_dashboard/save':
+          if (!message.default) {
+            layout = message.layout as Layout;
+            custom = true;
+          }
+          layoutListeners.forEach(callback => callback({ layout, custom, is_admin: true }));
+          return Promise.resolve({ layout } as T);
+        case 'better_mobile_dashboard/reset':
+          custom = false;
+          return Promise.resolve({ reset: true } as T);
+        case 'better_mobile_dashboard/version':
+          return Promise.resolve({ app: 'dev', version: '0.1.0' } as T);
+        case 'better_mobile_dashboard/start_page':
+          return Promise.resolve({ enabled: Boolean(message.enable) } as T);
+        default:
+          return Promise.reject(new Error(`mock: ${message.type}`));
+      }
+    },
+    formatEntityState,
+    formatEntityAttributeValue: (entity, attribute) => {
+      const value = entity.attributes[attribute];
+      if (attribute === 'hvac_action') return LABELS[String(value)] ?? String(value);
+      if (attribute === 'humidity') return `${value} %`;
+      if (attribute === 'wind_speed') return `${value} ${entity.attributes.wind_speed_unit ?? ''}`;
+      return String(value);
+    },
+    formatEntityAttributeName: (_entity, attribute) => attribute.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()),
+  };
+  return hass;
+}

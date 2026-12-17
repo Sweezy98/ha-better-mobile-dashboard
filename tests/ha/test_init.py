@@ -1,0 +1,83 @@
+"""Setting up, reloading and removing the integration."""
+
+from __future__ import annotations
+
+from homeassistant import config_entries
+from homeassistant.components.frontend.storage import async_user_store
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.better_mobile_dashboard.const import (
+    APP_ENTRY,
+    APP_URL,
+    DOMAIN,
+    PANEL_ELEMENT,
+    PANEL_URL_PATH,
+)
+from custom_components.better_mobile_dashboard.panel import app_entry, fingerprint
+
+
+async def _setup(hass: HomeAssistant) -> MockConfigEntry:
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, title="Better Mobile Dashboard", data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def _panel_url(hass: HomeAssistant) -> str | None:
+    panel = hass.data.get("frontend_panels", {}).get(PANEL_URL_PATH)
+    return None if panel is None else panel.config["_panel_custom"]["module_url"]
+
+
+async def test_config_flow_creates_one_entry(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    # single_config_entry: Home Assistant refuses a second one itself.
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.ABORT
+
+
+async def test_setup_registers_the_panel_under_its_fingerprint(
+    hass: HomeAssistant,
+) -> None:
+    entry = await _setup(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert _panel_url(hass) == f"{APP_URL}/{APP_ENTRY}?v={fingerprint(app_entry())}"
+    panel = hass.data["frontend_panels"][PANEL_URL_PATH]
+    # Every user's phone: no admin needed to look at the house.
+    assert panel.require_admin is False
+    assert panel.config["_panel_custom"]["name"] == PANEL_ELEMENT
+
+
+async def test_reload_keeps_the_panel(hass: HomeAssistant) -> None:
+    """A reload that took the panel away would send open phones elsewhere."""
+    entry = await _setup(hass)
+    url = _panel_url(hass)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _panel_url(hass) == url
+
+
+async def test_removal_takes_the_panel_and_the_start_page_with_it(
+    hass: HomeAssistant, hass_admin_user
+) -> None:
+    entry = await _setup(hass)
+    store = await async_user_store(hass, hass_admin_user.id)
+    await store.async_set_item("core", {"default_panel": PANEL_URL_PATH})
+
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert PANEL_URL_PATH not in hass.data.get("frontend_panels", {})
+    assert "default_panel" not in (store.data.get("core") or {})
