@@ -14,7 +14,7 @@ import { useMoonSensor } from '../../hooks/useMoonSensor';
 import { useNow } from '../../hooks/useNow';
 import { useT } from '../../lib/i18n';
 import { closeSheet } from '../../layout/ui';
-import { useConfig } from '../../layout/LayoutProvider';
+import { useOutside } from '../../hooks/useOutside';
 import { compassPoint, conditionLabel, isDarkAt } from '../../lib/weather';
 import { formatNumber, formatTime, formatWeekday, startOfDay } from '../../wall/compat';
 import { isNight } from '../../lib/entities';
@@ -252,15 +252,15 @@ const Days: React.FC<{ days: Forecast[] }> = ({ days }) => {
 const WeatherSheet: React.FC<{ entityId: string }> = ({ entityId }) => {
   const t = useT();
   const language = useLanguage();
-  const config = useConfig();
+  const own = useOutside();
   const weather = useEntity(entityId);
   const sun = useEntity('sun.sun');
   const night = useHassSelector(hass => isNight(hass.states), false);
   const hourly = useForecast(entityId, 'hourly');
   const daily = useForecast(entityId, 'daily');
   const now = useNow(600_000);
-  const outside = useHassSelector(hass => outsideTemperature(hass.states, config.home.outside), null);
-  const ownHumidity = useHassSelector(hass => outsideHumidity(hass.states, config.home.outside), null);
+  const outside = useHassSelector(hass => outsideTemperature(hass.states, own), null);
+  const ownHumidity = useHassSelector(hass => outsideHumidity(hass.states, own), null);
   const lightning = useLightning();
   const moon = useMoonSensor();
   if (!weather) return null;
@@ -316,7 +316,7 @@ const WeatherSheet: React.FC<{ entityId: string }> = ({ entityId }) => {
       <StyledNow>
         <WeatherIcon timeline='sheet' condition={weather.state} night={night} size={u(7)} />
         <div>
-          <div className='temperature'>{degrees(temperature, language)}</div>
+          <div className='temperature'>{temperature === undefined ? '–' : `${formatNumber(temperature, language, 1)}°`}</div>
           {today && (
             <div className='range'>
               <span>

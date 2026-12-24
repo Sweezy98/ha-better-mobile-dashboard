@@ -4,6 +4,8 @@ import { u } from '../../theme/theme';
 import { glass } from '../../theme/glass';
 import { pushBack } from '../../lib/back';
 import { useInPreview } from '../../layout/LayoutProvider';
+import { useT } from '../../lib/i18n';
+import Icon from './Icon';
 
 const rise = keyframes`
   from { transform: translateY(100%); }
@@ -15,6 +17,21 @@ const fade = keyframes`
   to { opacity: 1; }
 `;
 
+/*
+ * The height a sheet may take: what is visible of the screen, as the
+ * browser's visual viewport says -- not 100dvh, which the Android app's web
+ * view can report taller than what shows (under the status bar, behind the
+ * keyboard). Kept on the root as --bmd-visible, for every sheet.
+ */
+function trackVisibleHeight(): void {
+  const viewport = typeof window !== 'undefined' ? window.visualViewport : null;
+  if (!viewport) return;
+  const apply = () => document.documentElement.style.setProperty('--bmd-visible', `${Math.round(viewport.height)}px`);
+  apply();
+  viewport.addEventListener('resize', apply);
+}
+trackVisibleHeight();
+
 const StyledDialog = styled.dialog`
   /* In the top layer: nothing of the page can cover it or cut it off. */
   position: fixed;
@@ -22,14 +39,18 @@ const StyledDialog = styled.dialog`
   margin: 0 auto;
   width: 100%;
   max-width: ${u(40)};
-  max-height: calc(100dvh - max(${u(3)}, env(safe-area-inset-top)));
+  max-height: calc(min(var(--bmd-visible, 100dvh), 100dvh) - max(${u(3)}, calc(env(safe-area-inset-top) + ${u(1)})));
   padding: 0;
   border-radius: ${u(2)} ${u(2)} 0 0;
   ${({ theme }) => glass(theme.surface.sheet, 30)}
   border-bottom: none;
   color: ${({ theme }) => theme.text.primary};
   font-family: ${({ theme }) => theme.font};
-  overflow: hidden;
+  /* The body scrolls; should the sheet still come out taller than the
+     screen, the sheet itself does, rather than hiding its foot. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -57,7 +78,7 @@ const StyledDialog = styled.dialog`
       margin: auto;
       border-radius: ${u(2)};
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      max-height: min(${u(64)}, calc(100dvh - ${u(6)}));
+      max-height: min(${u(64)}, calc(min(var(--bmd-visible, 100dvh), 100dvh) - ${u(6)}));
     }
   }
 
@@ -115,6 +136,25 @@ const StyledHead = styled.header`
   }
 `;
 
+/* Plain to see, for those who do not drag a sheet down or tap beside it. */
+const StyledClose = styled.button`
+  flex: none;
+  width: ${u(3)};
+  height: ${u(3)};
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: ${u(1.4)};
+  color: ${({ theme }) => theme.text.secondary};
+  background: rgba(255, 255, 255, 0.07);
+  transition: background 0.15s ease;
+
+  &:active {
+    background: rgba(255, 255, 255, 0.14);
+  }
+`;
+
 const StyledBody = styled.div`
   flex: 1 1 auto;
   min-height: 0;
@@ -158,6 +198,7 @@ const Sheet: React.FC<SheetProps> = props => (props.open ? <OpenSheet {...props}
 
 const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, children, onColor }) => {
   const ref = useRef<HTMLDialogElement>(null);
+  const t = useT();
   const preview = useInPreview();
   const previewRef = useRef(preview);
   const [drag, setDrag] = useState(0);
@@ -235,13 +276,19 @@ const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, ch
         }}
       >
         <StyledGrip {...dragHandlers} />
-        {(title || leading || trailing) && (
-          <StyledHead {...dragHandlers}>
-            {leading}
-            <h2>{title}</h2>
-            {trailing && <span onPointerDown={event => event.stopPropagation()}>{trailing}</span>}
-          </StyledHead>
-        )}
+        <StyledHead {...dragHandlers}>
+          {leading}
+          <h2>{title}</h2>
+          {trailing && <span onPointerDown={event => event.stopPropagation()}>{trailing}</span>}
+          <StyledClose
+            type='button'
+            aria-label={t('close')}
+            onPointerDown={event => event.stopPropagation()}
+            onClick={() => close.current()}
+          >
+            <Icon icon='mdi:close' />
+          </StyledClose>
+        </StyledHead>
         <StyledBody>{children}</StyledBody>
       </StyledDialog>
     </>

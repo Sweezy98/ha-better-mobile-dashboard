@@ -67,7 +67,7 @@ export interface Config {
     quick_actions: string[];
     favorites: string[];
   };
-  rooms: { order: string[]; hidden: string[]; lighting: Record<string, RoomLighting> };
+  rooms: { order: string[]; hidden: string[]; lighting: Record<string, RoomLighting>; show_settings: boolean };
   hidden_entities: string[];
   openings: string[];
   climate: { entities: string[] };
@@ -111,7 +111,7 @@ export const DEFAULT_CONFIG: Config = {
     quick_actions: [],
     favorites: [],
   },
-  rooms: { order: [], hidden: [], lighting: {} },
+  rooms: { order: [], hidden: [], lighting: {}, show_settings: false },
   hidden_entities: [],
   openings: [],
   climate: { entities: [] },

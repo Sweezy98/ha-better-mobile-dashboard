@@ -27,11 +27,13 @@ const SecurityPage: React.FC = () => {
   const t = useT();
   const { config, hidden } = useLayoutContext();
   const alarms = useIdList(hass => findEntities(hass, hass.states, hidden, entity => domainOf(entity.entity_id) === 'alarm_control_panel'));
-  const locks = useIdList(hass =>
-    config.security.locks.length
-      ? config.security.locks.filter(id => hass.states[id])
-      : findEntities(hass, hass.states, hidden, entity => domainOf(entity.entity_id) === 'lock')
-  );
+  // The intercom's door openers are the intercom page's: found locks leave
+  // them out (locks the admin picks for this page stay as picked).
+  const locks = useIdList(hass => {
+    if (config.security.locks.length) return config.security.locks.filter(id => hass.states[id]);
+    const intercom = new Set(findDoorbells(hass, hass.states, config.intercom.cameras, config.intercom.doors).flatMap(bell => bell.doors));
+    return findEntities(hass, hass.states, hidden, entity => domainOf(entity.entity_id) === 'lock' && !intercom.has(entity.entity_id));
+  });
   // Open ones first: what the page is for.
   const openings = useIdList(hass => {
     const all = openingIds(hass, config, hidden);

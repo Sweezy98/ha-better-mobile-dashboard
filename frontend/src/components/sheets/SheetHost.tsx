@@ -24,7 +24,7 @@ import { PAGE_ICONS, barPages } from '../app/BottomNav';
 import { usePageBadges } from '../app/badges';
 import { useLayoutContext } from '../../layout/LayoutProvider';
 import type { PageId } from '../../layout/types';
-import { toggleIn } from '../../layout/order';
+import { move, toggleIn } from '../../layout/order';
 import { areaIdOf, domainOf, isListed, isRunnable, isToggleable, shortName } from '../../lib/entities';
 import { entityPicture, formatState, relativeTime } from '../../lib/format';
 import theme from '../../theme/theme';
@@ -93,8 +93,30 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ targ
     return found.sort((a, b) => Number(chosen.includes(b)) - Number(chosen.includes(a)) || name(a).localeCompare(name(b))).slice(0, 150);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, target, hidden, registries]);
+  const shown = useHassSelector(hass => chosen.filter(id => hass.states[id]).join(' '), '');
+  const order = shown.split(' ').filter(Boolean);
+  const set = (change: (list: string[]) => string[]) => updatePersonal(current => ({ ...current, [target]: change(current[target]) }));
   return (
     <Sheet open onClose={closeSheet} title={t(`section_${target}`)}>
+      {/* What is on the home page now, in its order: moved here, or taken off. */}
+      {order.length > 0 && !query && (
+        <>
+          <StyledPickHeading>{t('picker_yours')}</StyledPickHeading>
+          <StyledList>
+            {order.map((id, index) => (
+              <OrderRow
+                key={id}
+                entityId={id}
+                first={index === 0}
+                last={index === order.length - 1}
+                onMove={step => set(list => move(list, id, step))}
+                onRemove={() => set(list => toggleIn(list, id, false))}
+              />
+            ))}
+          </StyledList>
+          <StyledPickHeading>{t('picker_add')}</StyledPickHeading>
+        </>
+      )}
       <StyledSearch value={query} placeholder={t('search')} onChange={event => setQuery(event.target.value)} autoFocus={false} />
       <StyledList>
         {ids.map(id => (
@@ -107,6 +129,79 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ targ
         ))}
       </StyledList>
     </Sheet>
+  );
+};
+
+const StyledPickHeading = styled.h3`
+  font-size: ${u(1.05)};
+  font-weight: 600;
+  color: ${({ theme }) => theme.text.secondary};
+  margin-bottom: ${u(-0.6)};
+`;
+
+const StyledOrderRow = styled(StyledRow)`
+  .icon {
+    color: ${theme.colors.warm};
+  }
+
+  .moves {
+    flex: none;
+    display: flex;
+    gap: ${u(0.3)};
+  }
+
+  .moves button {
+    width: ${u(3)};
+    height: ${u(3)};
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: ${u(1.35)};
+    color: ${({ theme }) => theme.text.secondary};
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .moves button:disabled {
+    opacity: 0.3;
+  }
+`;
+
+/** One of the user's own, in their order: up, down, or off the home page. */
+const OrderRow: React.FC<{
+  entityId: string;
+  first: boolean;
+  last: boolean;
+  onMove: (step: -1 | 1) => void;
+  onRemove: () => void;
+}> = ({ entityId, first, last, onMove, onRemove }) => {
+  const t = useT();
+  const entity = useEntity(entityId);
+  const area = useHassSelector(hass => {
+    const id = areaIdOf(entityId, hass);
+    return id ? (hass.areas[id]?.name ?? '') : '';
+  }, '');
+  return (
+    <StyledOrderRow>
+      <span className='icon'>
+        <Icon entity={entity} entityId={entityId} />
+      </span>
+      <span className='text'>
+        <span className='name'>{shortName(entity, entityId, [area])}</span>
+        {area && <span className='sub'>{area}</span>}
+      </span>
+      <span className='moves'>
+        <button type='button' aria-label={t('move_up')} disabled={first} onClick={() => onMove(-1)}>
+          <Icon icon='mdi:chevron-up' />
+        </button>
+        <button type='button' aria-label={t('move_down')} disabled={last} onClick={() => onMove(1)}>
+          <Icon icon='mdi:chevron-down' />
+        </button>
+        <button type='button' aria-label={t('remove')} onClick={onRemove}>
+          <Icon icon='mdi:close' />
+        </button>
+      </span>
+    </StyledOrderRow>
   );
 };
 

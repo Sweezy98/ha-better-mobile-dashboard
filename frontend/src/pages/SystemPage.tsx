@@ -193,8 +193,13 @@ const SystemPage: React.FC = () => {
     const level = (id: string) => batteryLevel(hass.states[id]) ?? 100;
     return all.filter(id => level(id) <= layout.battery_threshold).sort((a, b) => level(a) - level(b));
   });
+  // The server's load is an admin's business, as are its updates, Zigbee and the restart.
   const stats = useIdList(hass =>
-    layout.system.stats.length ? layout.system.stats.filter(id => hass.states[id]) : systemStats(hass, hass.states)
+    !hass.user?.is_admin
+      ? []
+      : layout.system.stats.length
+        ? layout.system.stats.filter(id => hass.states[id])
+        : systemStats(hass, hass.states)
   );
   const zigbee = useIdList(hass =>
     hass.user?.is_admin ? (layout.system.zigbee.length ? layout.system.zigbee.filter(id => hass.states[id]) : permitJoinSwitches(hass)) : []

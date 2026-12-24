@@ -8,7 +8,8 @@ import { useForecast } from '../../hooks/useForecast';
 import Sparkline from '../base/Sparkline';
 import Icon from '../base/Icon';
 import { formatNumber, formatState, toNumber } from '../../lib/format';
-import { conditionLabel, isDarkAt, weatherIconUrl } from '../../lib/weather';
+import { compassPoint, conditionLabel, isDarkAt, weatherIconUrl } from '../../lib/weather';
+import { useT } from '../../lib/i18n';
 import { outsideHumidity, outsideTemperature } from '../weather/outside';
 import { areaIdOf } from '../../lib/entities';
 import { openEntity, openSheet } from '../../layout/ui';
@@ -89,7 +90,7 @@ const StyledGlance = styled.button`
 `;
 
 /** A reading with its last day drawn under it, and the room it is in. */
-export const SensorGlance: React.FC<{ entityId: string }> = memo(({ entityId }) => {
+export const SensorGlance: React.FC<{ entityId: string; label?: string }> = memo(({ entityId, label }) => {
   const entity = useEntity(entityId);
   const language = useLanguage();
   const history = useHistory(entityId);
@@ -107,7 +108,7 @@ export const SensorGlance: React.FC<{ entityId: string }> = memo(({ entityId }) 
         <span className='number'>{value === null ? formatState(getHass(), entity) : formatNumber(value, language, 1)}</span>
         {value !== null && <span className='unit'>{entity.attributes.unit_of_measurement}</span>}
       </span>
-      <span className='pill'>{area || (entity.attributes.friendly_name as string)}</span>
+      <span className='pill'>{label ?? (area || (entity.attributes.friendly_name as string))}</span>
       <span className='graph'>
         <Sparkline points={history} color={color} height={44} current={value} />
       </span>
@@ -120,8 +121,9 @@ const StyledWeather = styled.button`
   ${pressable}
   position: relative;
   width: 100%;
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   column-gap: ${u(1)};
   padding: ${u(1.2)} ${u(1.3)};
@@ -178,11 +180,56 @@ const StyledWeather = styled.button`
     white-space: nowrap;
   }
 
-  /* The next hours, under now: the shape of the day at a glance. */
+  /* Beside now, where the card is wide enough: what the sheet would tell
+     first -- feels like, wind, rain today, pressure. */
+  .facts {
+    grid-row: 1;
+    grid-column: 3;
+    align-self: center;
+    display: none;
+    grid-template-columns: repeat(2, auto);
+    gap: ${u(0.7)} ${u(1.6)};
+  }
+
+  @container (min-width: 520px) {
+    .facts {
+      display: grid;
+    }
+  }
+
+  .fact {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: ${u(0.5)};
+    white-space: nowrap;
+  }
+
+  .fact .icon {
+    grid-row: span 2;
+    font-size: ${u(1.4)};
+    color: ${({ theme }) => theme.text.secondary};
+  }
+
+  .fact .label {
+    font-size: ${u(0.8)};
+    color: ${({ theme }) => theme.text.secondary};
+  }
+
+  .fact .value {
+    font-size: ${u(1)};
+    font-weight: 600;
+  }
+
+  /* The next hours, under now: the shape of the day at a glance -- as
+     many as fit, one row; those that would wrap are cut. */
   .hours {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(${u(4.6)}, 1fr));
+    grid-template-rows: auto;
+    grid-auto-rows: 0;
+    overflow: hidden;
     margin-top: ${u(1)};
     padding-top: ${u(0.8)};
     border-top: 1px solid rgba(255, 255, 255, 0.07);
@@ -222,6 +269,7 @@ const StyledWeather = styled.button`
  * Tapped, the weather sheet with the forecast.
  */
 export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = memo(({ entityId, outside }) => {
+  const t = useT();
   const entity = useEntity(entityId);
   const language = useLanguage();
   const night = useHassSelector(hass => hass.states['sun.sun']?.state === 'below_horizon', false);
@@ -235,7 +283,29 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
   const temperature = own ?? toNumber(entity.attributes.temperature);
   const humidity = ownHumidity ?? toNumber(entity.attributes.humidity);
   const today = daily?.[0];
-  const hours = (hourly ?? []).filter(entry => Date.parse(entry.datetime) > now - 1_800_000).slice(0, 6);
+  const hours = (hourly ?? []).filter(entry => Date.parse(entry.datetime) > now - 1_800_000).slice(0, 12);
+  const a = entity.attributes;
+  const rainToday = today?.precipitation_probability ?? hours[0]?.precipitation_probability;
+  const facts = [
+    typeof a.apparent_temperature === 'number' && {
+      icon: 'mdi:thermometer',
+      label: t('feels_like'),
+      value: `${formatNumber(a.apparent_temperature, language, 0)}°`,
+    },
+    typeof a.wind_speed === 'number' && {
+      icon: 'mdi:weather-windy',
+      label: t('wind'),
+      value: `${formatNumber(a.wind_speed, language, 0)} ${(a.wind_speed_unit as string | undefined) ?? ''}${
+        typeof a.wind_bearing === 'number' ? ` ${compassPoint(a.wind_bearing, language)}` : ''
+      }`,
+    },
+    typeof rainToday === 'number' && { icon: 'mdi:weather-rainy', label: t('rain'), value: `${Math.round(rainToday)} %` },
+    typeof a.pressure === 'number' && {
+      icon: 'mdi:gauge',
+      label: t('pressure'),
+      value: `${formatNumber(a.pressure, language, 0)} ${(a.pressure_unit as string | undefined) ?? ''}`,
+    },
+  ].filter((fact): fact is { icon: string; label: string; value: string } => Boolean(fact));
   const dark = (time: string) =>
     isDarkAt(Date.parse(time), sun?.attributes.next_rising as string | undefined, sun?.attributes.next_setting as string | undefined) ===
     true;
@@ -262,6 +332,17 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
           </span>
         )}
       </span>
+      {facts.length > 0 && (
+        <span className='facts'>
+          {facts.map(fact => (
+            <span className='fact' key={fact.icon}>
+              <Icon className='icon' icon={fact.icon} />
+              <span className='label'>{fact.label}</span>
+              <span className='value'>{fact.value}</span>
+            </span>
+          ))}
+        </span>
+      )}
       {hours.length >= 3 && (
         <span className='hours'>
           {hours.map(entry => (

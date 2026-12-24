@@ -29,6 +29,8 @@ const areas: Record<string, AreaEntry> = {
   bedroom: area('bedroom', 'Bedroom', 'mdi:bed-king', 'upstairs'),
   office: area('office', 'Office', 'mdi:desk', 'upstairs'),
   bathroom: area('bathroom', 'Bathroom', 'mdi:shower', 'upstairs'),
+  // Nothing in it: the rooms list leaves it out.
+  storage: area('storage', 'Storage', 'mdi:package-variant', 'ground'),
 };
 
 const states: Record<string, HassEntity> = {};
@@ -586,7 +588,7 @@ export function createMockHass(listener: (hass: Hass) => void): Hass {
     devices,
     areas,
     floors,
-    user: { id: 'mock', name: 'Jakob Huber', is_admin: true },
+    user: { id: 'mock', name: 'Jakob Huber', is_admin: new URLSearchParams(location.search).get('user') !== 'guest' },
     language: new URLSearchParams(location.search).get('lang') ?? 'en',
     config: { unit_system: { temperature: '°C' } },
     connection,

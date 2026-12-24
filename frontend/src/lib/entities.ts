@@ -4,6 +4,7 @@
  * Pure: every function takes the registries and states it needs, so the
  * rules about what shows where are tested without a browser.
  */
+import { climateRank } from './deviceSettings';
 import type { AreaEntry, DeviceEntry, EntityEntry, FloorEntry, HassEntity } from '../ha/types';
 
 export type Group =
@@ -319,6 +320,8 @@ export function isRoomReading(entity: HassEntity): boolean {
 }
 
 /** The room's temperature: the one its area names, else its first temperature sensor. */
+const UNAVAILABLE_STATES = new Set(['unavailable', 'unknown']);
+
 export function areaSensor(
   area: AreaEntry,
   deviceClass: 'temperature' | 'humidity',
@@ -327,17 +330,27 @@ export function areaSensor(
   /** The area's own entities, when the caller has them indexed; else every entity is looked at. */
   candidates?: string[]
 ): string | null {
+  // The one picked in Home Assistant's area settings, where there is one.
   const own = deviceClass === 'temperature' ? area.temperature_entity_id : area.humidity_entity_id;
   if (own && states[own]) return own;
-  for (const entityId of candidates ?? Object.keys(states)) {
+  // Else the fittest: a thermometer before a presence detector that also
+  // measures, before a thermostat's valve; by name among equals.
+  let best: string | null = null;
+  let bestRank = Infinity;
+  for (const entityId of [...(candidates ?? Object.keys(states))].sort()) {
     if (!entityId.startsWith('sensor.')) continue;
     const entity = states[entityId];
     if (!entity || entity.attributes.device_class !== deviceClass) continue;
+    if (UNAVAILABLE_STATES.has(entity.state)) continue;
     if (areaIdOf(entityId, registries) !== area.area_id) continue;
     if (!isListed(entityId, registries, states, new Set())) continue;
-    return entityId;
+    const rank = climateRank(entityId, registries, states);
+    if (rank < bestRank) {
+      best = entityId;
+      bestRank = rank;
+    }
   }
-  return null;
+  return best;
 }
 
 /** Every listed entity anywhere for which `test` holds, sorted by name. */

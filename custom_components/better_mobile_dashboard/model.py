@@ -371,6 +371,10 @@ def normalize_config(raw: Any) -> dict[str, Any]:
             "order": _areas(rooms.get("order")),
             "hidden": _areas(rooms.get("hidden")),
             "lighting": _lighting(rooms.get("lighting")),
+            # A device's settings -- reporting intervals, sampling modes, its
+            # LED -- as tiles in its room too. Off: a room shows what its
+            # devices are for.
+            "show_settings": _bool(rooms.get("show_settings"), False),
         },
         # Left out everywhere the dashboard would otherwise show them.
         "hidden_entities": _entities(raw.get("hidden_entities"), MAX_HIDDEN),

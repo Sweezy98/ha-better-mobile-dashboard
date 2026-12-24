@@ -45,6 +45,8 @@ const StyledRoutes = styled.div`
   gap: ${u(0.6)};
 
   button {
+    /* A grid cell may not grow with a long route name. */
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: ${u(0.15)};
@@ -64,12 +66,16 @@ const StyledRoutes = styled.div`
     font-weight: 600;
   }
 
+  /* The whole way where it fits in two lines, cut after that. */
   .via {
     font-size: ${u(0.95)};
     color: ${({ theme }) => theme.text.secondary};
-    white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .delay {

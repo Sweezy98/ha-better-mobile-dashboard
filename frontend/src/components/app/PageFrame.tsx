@@ -21,11 +21,25 @@ const StyledHeader = styled.header`
   gap: ${u(0.6)};
   margin: calc(var(--top) * -1) calc(var(--page-pad, 0px) * -1) calc(${u(-1.2)});
   padding: calc(var(--top) + ${u(0.6)}) var(--page-pad, 0px) ${u(1.4)};
-  background: linear-gradient(rgba(14, 14, 14, 0.94), rgba(14, 14, 14, 0.88) 72%, rgba(14, 14, 14, 0));
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  mask-image: linear-gradient(#000 calc(100% - ${u(1.4)}), transparent);
-  -webkit-mask-image: linear-gradient(#000 calc(100% - ${u(1.4)}), transparent);
+
+  /* The backing: across the whole screen, not only the page's column -- on
+     a wide screen a box the column's width showed its edges. The scroller
+     clips it sideways. */
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: -100vmax;
+    right: -100vmax;
+    pointer-events: none;
+    background: linear-gradient(rgba(14, 14, 14, 0.94), rgba(14, 14, 14, 0.88) 72%, rgba(14, 14, 14, 0));
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    mask-image: linear-gradient(#000 calc(100% - ${u(1.4)}), transparent);
+    -webkit-mask-image: linear-gradient(#000 calc(100% - ${u(1.4)}), transparent);
+  }
 
   .title {
     text-align: center;

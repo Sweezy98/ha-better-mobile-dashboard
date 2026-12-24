@@ -46,7 +46,12 @@ def test_unknown_and_malformed_items_are_dropped_not_the_save() -> None:
     assert config["home"]["hidden_chips"] == ["lights"]
     assert config["home"]["weather"] == ""
     assert config["openings"] == ["sensor.balcony_door"]
-    assert config["rooms"] == {"order": ["kitchen"], "hidden": [], "lighting": {}}
+    assert config["rooms"] == {
+        "order": ["kitchen"],
+        "hidden": [],
+        "lighting": {},
+        "show_settings": False,
+    }
     assert config["battery_threshold"] == 90
     assert config["confirm_unlock"] is True
 

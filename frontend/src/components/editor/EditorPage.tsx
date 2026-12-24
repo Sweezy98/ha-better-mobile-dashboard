@@ -560,6 +560,12 @@ const RoomsScreen: React.FC<ScreenProps> = ({ draft, set }) => {
           onMove={(id, step) => set(c => ({ ...c, rooms: { ...c.rooms, order: move(ids, id, step) } }))}
           onShow={(id, show) => set(c => ({ ...c, rooms: { ...c.rooms, hidden: toggleIn(c.rooms.hidden, id, !show) } }))}
         />
+        <CheckField
+          label={t('rooms_show_settings')}
+          hint={t('rooms_show_settings_hint')}
+          value={draft.rooms.show_settings}
+          onChange={show_settings => set(c => ({ ...c, rooms: { ...c.rooms, show_settings } }))}
+        />
       </section>
       {lights.length > 0 && (
         <section>

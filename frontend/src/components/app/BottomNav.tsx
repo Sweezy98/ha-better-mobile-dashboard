@@ -43,11 +43,18 @@ export const StyledDock = styled.div`
   touch-action: none;
 `;
 
+/*
+ * Bar and highlight are both full pills, the highlight inset by the same
+ * padding on every side: so their curves are concentric and the gap
+ * between them is one width all the way round.
+ */
+const INSET = 0.5;
+
 const StyledNav = styled.nav`
-  max-width: ${u(40)};
+  max-width: ${u(34)};
   margin: 0 auto;
-  padding: ${u(0.55)};
-  border-radius: ${u(2.6)};
+  padding: ${u(INSET)};
+  border-radius: 999px;
   ${({ theme }) => glass(theme.surface.bar, 22)}
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
@@ -55,9 +62,10 @@ const StyledNav = styled.nav`
 `;
 
 /*
- * Equal places, an icon over its name. The open one is lit and a
- * highlight slides behind it: each place is the same share of the row, so
- * where the highlight goes follows from the index alone, in CSS.
+ * Equal places, an icon each -- the page's name is its label for screen
+ * readers and its tooltip. The open one is lit and a highlight slides
+ * behind it: each place is the same share of the row, so where the
+ * highlight goes follows from the index alone, in CSS.
  */
 const GAP = 0.3;
 
@@ -73,9 +81,9 @@ const StyledRow = styled.div`
     bottom: 0;
     left: calc(var(--i) * (var(--unit) + ${u(GAP)}));
     width: var(--unit);
-    border-radius: ${u(2.2)};
+    border-radius: 999px;
     background: color-mix(in srgb, ${({ theme }) => theme.colors.accent} 26%, transparent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
     transition: left 0.38s cubic-bezier(0.3, 1.2, 0.4, 1);
     pointer-events: none;
   }
@@ -95,30 +103,19 @@ const StyledItem = styled.button`
   position: relative;
   flex: 1 1 0;
   min-width: 0;
-  height: ${u(4.6)};
-  border-radius: ${u(2.2)};
+  height: ${u(4.2)};
+  border-radius: 999px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: ${u(0.2)};
   color: ${({ theme }) => theme.text.muted};
   transition: color 0.25s ease;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 
   .icon {
-    font-size: ${u(1.75)};
+    font-size: ${u(1.95)};
     transition: transform 0.2s ease;
-  }
-
-  .label {
-    max-width: 100%;
-    font-size: ${u(0.8)};
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   /* No wash on hover: it would sit beside the highlight and look cut off. */
@@ -138,8 +135,8 @@ const StyledItem = styled.button`
 
   .dot {
     position: absolute;
-    top: ${u(0.55)};
-    left: calc(50% + ${u(0.7)});
+    top: ${u(0.7)};
+    left: calc(50% + ${u(0.75)});
     width: ${u(0.7)};
     height: ${u(0.7)};
     border-radius: 50%;
@@ -165,8 +162,7 @@ export function barPages(pages: PageId[], current: PageId): { bar: PageId[]; mor
 }
 
 /**
- * The pages, along the bottom where a thumb reaches them: an icon over its
- * name each, the open one lit with a highlight that slides to it. With more
+ * The pages, along the bottom where a thumb reaches them: an icon each, the open one lit with a highlight that slides to it. With more
  * than five, four and More.
  */
 const BottomNav: React.FC<{ pages: PageId[] }> = ({ pages }) => {
@@ -183,18 +179,29 @@ const BottomNav: React.FC<{ pages: PageId[] }> = ({ pages }) => {
       <StyledRow style={{ '--n': places, '--i': Math.max(0, index) } as React.CSSProperties}>
         <span className='highlight' aria-hidden='true' data-hidden={index < 0} />
         {bar.map(id => (
-          <StyledItem key={id} type='button' aria-current={page === id ? 'page' : undefined} onClick={() => goTo(id)}>
+          <StyledItem
+            key={id}
+            type='button'
+            aria-label={t(`page_${id}`)}
+            title={t(`page_${id}`)}
+            aria-current={page === id ? 'page' : undefined}
+            onClick={() => goTo(id)}
+          >
             <Icon className='icon' icon={PAGE_ICONS[id]} />
-            <span className='label'>{t(`page_${id}`)}</span>
             {badges[id] && <span className='dot' style={{ '--dot': badges[id] } as React.CSSProperties} />}
           </StyledItem>
         ))}
         {more.length > 0 && (
           // Always "More", whatever is open: the place where the other pages
           // are does not change its name.
-          <StyledItem type='button' aria-haspopup='dialog' onClick={() => openSheet({ kind: 'more' })}>
+          <StyledItem
+            type='button'
+            aria-label={t('more')}
+            title={t('more')}
+            aria-haspopup='dialog'
+            onClick={() => openSheet({ kind: 'more' })}
+          >
             <Icon className='icon' icon='mdi:dots-horizontal' />
-            <span className='label'>{t('more')}</span>
             {moreBadge && <span className='dot' />}
           </StyledItem>
         )}

@@ -11,15 +11,18 @@ import { CoverTile } from '../components/cover/Cover';
 import { useAppliances } from '../hooks/useAppliances';
 import { HOMECONNECT_WS } from '../wall/appliance';
 import { controlledIds, roomLightsIn } from '../lib/controlled';
+import { climateRank, isDeviceSetting } from '../lib/deviceSettings';
+import { SensorGlance } from '../components/cards/GlanceCards';
 import Icon from '../components/base/Icon';
 import Reading from '../components/cards/Reading';
 import { StyledCard, StyledEmpty, StyledPill, StyledSection, StyledSectionHead } from '../components/base/ui';
 import { useHassSelector } from '../ha/store';
 import { useIdList } from '../hooks/useIdList';
+import type { Hass } from '../ha/types';
 import { useT } from '../lib/i18n';
 import { useLayoutContext } from '../layout/LayoutProvider';
 import { openRoom, useUi } from '../layout/ui';
-import { GROUPS, areaEntities, areaIdOf, groupByFloor, isActive, orderedAreas, type Group } from '../lib/entities';
+import { GROUPS, areaEntities, areaSensor, areaIdOf, groupByFloor, isActive, orderedAreas, type Group } from '../lib/entities';
 import { areaIndex } from '../lib/areaIndex';
 import { turn } from '../lib/actions';
 import { pushBack } from '../lib/back';
@@ -38,13 +41,64 @@ const StyledReadings = styled(StyledCard)`
   padding: ${u(0.6)} ${u(1.2)};
 `;
 
+/**
+ * Whether a room's page would show anything: a Better Lighting room, an
+ * appliance, or a device of its own once what those steer is left out --
+ * the same rule the room's page draws by.
+ */
+function roomShows(hass: Hass, areaId: string, hidden: ReadonlySet<string>, settings: boolean): boolean {
+  if (roomLightsIn(areaId, hass.states, hass).some(id => !hidden.has(id))) return true;
+  const inArea = areaIndex(hass).get(areaId) ?? [];
+  if (inArea.some(id => hass.entities[id]?.platform === HOMECONNECT_WS && !hidden.has(id))) return true;
+  const groups = areaEntities(areaId, hass, hass.states, hidden, inArea);
+  const controlled = controlledIds(hass.states, hass);
+  return GROUPS.some(group => (groups.get(group) ?? []).some(id => roomOwns(hass, id, controlled, settings)));
+}
+
+const CLIMATE_CLASSES = new Set(['temperature', 'humidity']);
+
+/** The room's temperature and humidity, side by side, each with its last day as a graph. */
+const StyledClimate = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(${u(14)}, 1fr));
+  gap: ${u(0.9)};
+`;
+
+/** A graph card named for what it reads: in a room, the room's name says nothing. */
+const ClimateGlance: React.FC<{ entityId: string }> = ({ entityId }) => {
+  const t = useT();
+  const humidity = useHassSelector(hass => hass.states[entityId]?.attributes.device_class === 'humidity', false);
+  return <SensorGlance entityId={entityId} label={t(humidity ? 'humidity' : 'temperature')} />;
+};
+
+/** The room's temperature and humidity sensors: Home Assistant's own pick for the area, else the fittest. */
+function roomClimate(hass: Hass, areaId: string | null): string[] {
+  const area = areaId ? hass.areas[areaId] : undefined;
+  if (!area) return [];
+  const inArea = areaIndex(hass).get(area.area_id);
+  return [areaSensor(area, 'temperature', hass, hass.states, inArea), areaSensor(area, 'humidity', hass, hass.states, inArea)].filter(
+    (id): id is string => Boolean(id)
+  );
+}
+
+/** Whether a room shows an entity itself: not a Home Connect appliance's part, not what another card steers, not a device's setting. */
+function roomOwns(hass: Hass, id: string, controlled: ReadonlySet<string>, settings: boolean): boolean {
+  return hass.entities[id]?.platform !== HOMECONNECT_WS && !controlled.has(id) && (settings || !isDeviceSetting(id, hass, hass.states));
+}
+
 /** Every room, under its floor when the user kept Home Assistant's order. */
 const RoomList: React.FC = () => {
   const t = useT();
   const { editing } = useUi();
-  const { config: layout } = useLayoutContext();
+  const { config: layout, hidden } = useLayoutContext();
   const hiddenRooms = useMemo(() => new Set(layout.rooms.hidden), [layout.rooms.hidden]);
-  const ids = useIdList(hass => orderedAreas(hass, layout.rooms.order, hiddenRooms, editing).map(area => area.area_id));
+  // A room with nothing to show is left out -- but not while arranging, so
+  // the admin sees every room there is.
+  const ids = useIdList(hass =>
+    orderedAreas(hass, layout.rooms.order, hiddenRooms, editing)
+      .map(area => area.area_id)
+      .filter(id => editing || roomShows(hass, id, hidden, layout.rooms.show_settings))
+  );
   const areas = useHassSelector(hass => hass.areas, {});
   const floors = useHassSelector(hass => hass.floors, {});
   const groups = useMemo(
@@ -101,7 +155,9 @@ const GROUP_ICONS: Record<Group, string> = {
 export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBack?: () => void }> = ({ areaId, title, onBack }) => {
   const t = useT();
   const { editing } = useUi();
-  const { hidden } = useLayoutContext();
+  const { hidden, config: layout } = useLayoutContext();
+  // While arranging, everything, as with hidden ones; else settings only if the admin asked.
+  const settings = editing || layout.rooms.show_settings;
   const area = useHassSelector(hass => (areaId ? hass.areas[areaId] : undefined), undefined);
   const visible = useMemo(() => (editing ? new Set<string>() : hidden), [editing, hidden]);
   const joined = useIdList(hass => {
@@ -110,7 +166,14 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
     // entities; a Better Lighting room is its card, not its lamps; a cover
     // Adaptive Cover Pro drives is one tile, not that and ACP's proxy.
     const controlled = controlledIds(hass.states, hass);
-    const own = (id: string) => hass.entities[id]?.platform !== HOMECONNECT_WS && !controlled.has(id);
+    // The room's temperature and humidity come as graphs at the top: out of
+    // the readings go those two, and what a presence detector or a valve
+    // measures on the side.
+    const climate = roomClimate(hass, areaId);
+    const sideReading = (id: string) =>
+      climate.includes(id) ||
+      (CLIMATE_CLASSES.has(hass.states[id]?.attributes.device_class as string) && climateRank(id, hass, hass.states) >= 2);
+    const own = (id: string) => roomOwns(hass, id, controlled, settings) && !sideReading(id);
     return GROUPS.flatMap(group => (groups.get(group) ?? []).filter(own).map(id => `${group}:${id}`));
   });
   const appliances = useAppliances();
@@ -126,13 +189,21 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
     }
     return map;
   }, [joined]);
+  const climate = useIdList(hass => roomClimate(hass, areaId).filter(id => !visible.has(id)));
   const lights = byGroup.get('lights') ?? [];
   const lightsOn = useHassSelector(hass => lights.filter(id => isActive(hass.states[id])).length, 0);
 
   return (
     <StyledPage>
       <PageHeader title={title ?? area?.name ?? t('unassigned')} onBack={onBack} />
-      {!joined.length && !roomAppliances.length && !roomLights.length && <StyledEmpty>{t('room_empty')}</StyledEmpty>}
+      {!joined.length && !roomAppliances.length && !roomLights.length && !climate.length && <StyledEmpty>{t('room_empty')}</StyledEmpty>}
+      {climate.length > 0 && (
+        <StyledClimate>
+          {climate.map(id => (
+            <ClimateGlance key={id} entityId={id} />
+          ))}
+        </StyledClimate>
+      )}
       {roomLights.map(id => (
         <BetterLightingCard key={id} entityId={id} name={area?.name} />
       ))}
