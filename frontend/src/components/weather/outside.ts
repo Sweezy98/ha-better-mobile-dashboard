@@ -1,4 +1,5 @@
 import type { HassEntity } from '../../ha/types';
+import { areaIdOf, type Registries } from '../../lib/entities';
 
 const UNAVAILABLE = new Set(['unavailable', 'unknown', '']);
 
@@ -47,4 +48,74 @@ export function pickWeather(states: Record<string, HassEntity>, chosen: string):
     return (UNAVAILABLE.has(entity.state) ? 0 : 2) + (features & 7 ? 1 : 0);
   };
   return weathers.sort((a, b) => score(b) - score(a))[0];
+}
+
+/** Areas that are outside the house, by their name or id, in English and German. */
+const OUTSIDE_AREA =
+  /(balkon|balcony|garten|garden|terrasse|terrace|patio|loggia|außen|aussen|outdoor|outside|yard|hof\b|veranda|einfahrt|driveway)/i;
+
+/**
+ * Weather services that put their readings in an area too: the house's own
+ * sensor comes first, a service's only where the house has none.
+ */
+const PROVIDERS = new Set([
+  'openweathermap',
+  'met',
+  'accuweather',
+  'pirateweather',
+  'tomorrowio',
+  'zamg',
+  'geosphere_austria',
+  'meteoblue',
+  'buienradar',
+  'dwd',
+  'brightsky',
+  'smhi',
+  'aemet',
+  'ipma',
+  'weatherkit',
+  'nws',
+  'environment_canada',
+  'metoffice',
+  'open_meteo',
+  'openmeteo',
+  'weatherflow',
+  'meteo_france',
+]);
+
+/** Readings that are not the air outside, though they say temperature or humidity. */
+const NOT_AIR = /(device_temperature|feels_like|dew_point|average|apparent|wind_chill|heat_index)/;
+
+/**
+ * The house's sensors outside, found when the admin picked none: a
+ * temperature and a humidity in a balcony, garden or terrace area, the
+ * house's own before a weather service's.
+ */
+let found: { states: unknown; entities: unknown; ids: string[] } | null = null;
+
+export function findOutside(registries: Registries, states: Record<string, HassEntity>): string[] {
+  if (found && found.states === states && found.entities === registries.entities) return found.ids;
+  const outsideArea = (areaId: string | null) => {
+    if (!areaId) return false;
+    const area = registries.areas[areaId];
+    return OUTSIDE_AREA.test(areaId) || (!!area && OUTSIDE_AREA.test(area.name));
+  };
+  const best = (deviceClass: string): string | undefined => {
+    const candidates = Object.keys(states)
+      .filter(id => {
+        if (!id.startsWith('sensor.') || NOT_AIR.test(id)) return false;
+        const entity = states[id];
+        if (entity.attributes.device_class !== deviceClass || UNAVAILABLE.has(entity.state)) return false;
+        if (!Number.isFinite(Number(entity.state))) return false;
+        const entry = registries.entities[id];
+        if (!entry || entry.hidden || entry.entity_category) return false;
+        return outsideArea(areaIdOf(id, registries));
+      })
+      .sort();
+    const own = candidates.find(id => !PROVIDERS.has(registries.entities[id]?.platform ?? ''));
+    return own ?? candidates[0];
+  };
+  const ids = [best('temperature'), best('humidity')].filter((id): id is string => Boolean(id));
+  found = { states, entities: registries.entities, ids };
+  return ids;
 }

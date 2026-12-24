@@ -10,7 +10,7 @@ import { CoverTile } from '../components/cover/Cover';
 import { StyledColumn } from '../components/base/ui';
 import ApplianceTile from '../components/tiles/ApplianceTile';
 import { useAppliances } from '../hooks/useAppliances';
-import { outsideInCard, pickWeather } from '../components/weather/outside';
+import { findOutside, outsideInCard, pickWeather } from '../components/weather/outside';
 import { SensorGlance, WeatherGlance } from '../components/cards/GlanceCards';
 import { StyledEmpty, StyledPill, StyledSection, StyledSectionHead, StyledTileGrid } from '../components/base/ui';
 import { useEntity, useHassSelector } from '../ha/store';
@@ -124,15 +124,18 @@ const StyledOutside = styled.div`
 const Glance: React.FC = () => {
   const { config } = useLayoutContext();
   const weather = useHassSelector(hass => pickWeather(hass.states, config.home.weather), undefined);
+  // The admin's outside sensors, or where none are picked, the ones found
+  // in the balcony's or the garden's area.
+  const outside = useIdList(hass => (config.home.outside.length ? config.home.outside : findOutside(hass, hass.states)));
   const shown = useIdList(hass => {
     // The temperature and the humidity are the weather card's own; the rest go under it.
-    const inCard = weather ? outsideInCard(hass.states, config.home.outside) : [];
-    return config.home.outside.filter(id => hass.states[id] && !inCard.includes(id));
+    const inCard = weather ? outsideInCard(hass.states, outside) : [];
+    return outside.filter(id => hass.states[id] && !inCard.includes(id));
   });
   if (!weather && !shown.length) return null;
   return (
     <>
-      {weather && <WeatherGlance entityId={weather} outside={config.home.outside} />}
+      {weather && <WeatherGlance entityId={weather} outside={outside} />}
       {shown.length > 0 && (
         <StyledOutside>
           {shown.map(id => (

@@ -23,7 +23,11 @@ jobs:
             python: "3.14"
     steps:
       - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v5
+      # v7 runs on Node 24. No cache: there is no uv.lock to key it on, and
+      # the packages are fetched fresh for each Home Assistant release anyway.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
       - run: uv python install ${{ matrix.python }}
       - name: Install dependencies
         run: |
@@ -31,9 +35,13 @@ jobs:
           uv pip install --python .venv/bin/python \
             "homeassistant==${{ matrix.homeassistant }}" \
             pytest-homeassistant-custom-component ruff pillow
-          # The panel tests need the frontend the core release pins.
-          FRONTEND=$(.venv/bin/python -c "import json, homeassistant.components.frontend as f, pathlib; print(json.loads((pathlib.Path(f.__file__).parent / 'manifest.json').read_text())['requirements'][0])")
-          uv pip install --python .venv/bin/python "$FRONTEND"
+          # Pin what the core release pins for the parts the tests load: the
+          # frontend for the panel, and bluetooth, which the test harness
+          # patches -- an unpinned habluetooth 10 dropped a function it patches
+          # and every test errored before it began. Read from the manifests,
+          # not imported: bluetooth does not import without its own packages.
+          REQS=$(.venv/bin/python -c "import json, pathlib, homeassistant; c = pathlib.Path(homeassistant.__file__).parent / 'components'; print(' '.join(r for d in ('frontend', 'bluetooth') for r in json.loads((c / d / 'manifest.json').read_text())['requirements']))")
+          uv pip install --python .venv/bin/python $REQS
       - run: .venv/bin/ruff check custom_components/ tests/
       - run: .venv/bin/ruff format --check custom_components/ tests/
       - run: .venv/bin/python -m pytest tests/ -q

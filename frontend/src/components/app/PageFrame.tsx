@@ -8,11 +8,24 @@ import { toggleHaMenu } from '../../lib/actions';
 import { useNarrow } from '../../panel/mode';
 
 const StyledHeader = styled.header`
+  /* Fixed at the top while the page scrolls under it: drawn from the very
+     top of the screen, under Android's status bar, out to the page's edges,
+     and fading into the page at its foot. */
+  --top: max(${u(1)}, env(safe-area-inset-top));
+  position: sticky;
+  top: calc(var(--top) * -1);
+  z-index: 5;
   display: grid;
   grid-template-columns: ${u(3.6)} minmax(0, 1fr) ${u(3.6)};
   align-items: center;
   gap: ${u(0.6)};
-  padding-top: ${u(0.6)};
+  margin: calc(var(--top) * -1) calc(var(--page-pad, 0px) * -1) calc(${u(-1.2)});
+  padding: calc(var(--top) + ${u(0.6)}) var(--page-pad, 0px) ${u(1.4)};
+  background: linear-gradient(rgba(14, 14, 14, 0.94), rgba(14, 14, 14, 0.88) 72%, rgba(14, 14, 14, 0));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  mask-image: linear-gradient(#000 calc(100% - ${u(1.4)}), transparent);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - ${u(1.4)}), transparent);
 
   .title {
     text-align: center;

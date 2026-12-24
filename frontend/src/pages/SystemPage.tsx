@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import { u } from '../theme/theme';
 import { PageHeader, StyledPage } from '../components/app/PageFrame';
 import Icon from '../components/base/Icon';
-import Reading from '../components/cards/Reading';
+import SystemStats from '../components/cards/SystemStats';
 import {
   StyledCard,
   StyledEmpty,
@@ -30,13 +30,6 @@ import theme from '../theme/theme';
 
 const StyledList = styled(StyledCard)`
   padding: ${u(0.2)} ${u(1.2)};
-`;
-
-const StyledStats = styled(StyledCard)`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(${u(14)}, 1fr));
-  gap: 0 ${u(1)};
-  padding: ${u(0.4)} ${u(1.2)};
 `;
 
 const StyledBattery = styled.span`
@@ -284,11 +277,7 @@ const SystemPage: React.FC = () => {
           <StyledSectionHead>
             <h2>{t('system_stats')}</h2>
           </StyledSectionHead>
-          <StyledStats>
-            {stats.map(id => (
-              <Reading key={id} entityId={id} />
-            ))}
-          </StyledStats>
+          <SystemStats ids={stats} />
         </StyledSection>
       )}
 

@@ -383,6 +383,18 @@ add(
   { friendly_name: 'Disk usage', unit_of_measurement: '%', icon: 'mdi:harddisk' },
   { platform: 'systemmonitor', key: 'disk_use_percent' }
 );
+add(
+  'sensor.system_monitor_processor_temperature',
+  '48.5',
+  { friendly_name: 'Processor temperature', unit_of_measurement: '°C', device_class: 'temperature' },
+  { platform: 'systemmonitor', key: 'processor_temperature' }
+);
+add(
+  'sensor.system_monitor_load_15m',
+  '0.42',
+  { friendly_name: 'Load (15 min)', icon: 'mdi:cpu-64-bit' },
+  { platform: 'systemmonitor', key: 'load_15m' }
+);
 
 const LABELS: Record<string, string> = {
   on: 'On',

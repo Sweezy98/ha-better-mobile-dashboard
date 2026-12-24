@@ -93,6 +93,13 @@ const StyledBody = styled.div`
     gap: ${u(0.6)};
   }
 
+  /* The options for the next run: chips that light while on. */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ${u(0.5)};
+  }
+
   .warning {
     display: flex;
     align-items: center;
@@ -213,8 +220,12 @@ const StyledChoices = styled.div`
 `;
 
 /** An entity's name without its device's: "Prewash" rather than "Bosch Washer Prewash". */
-const ownName = (friendly: string | undefined, sibling: string): string =>
-  !friendly ? '' : sibling ? withoutDevice(friendly, sibling) : friendly;
+function ownName(friendly: string | undefined, device: string): string {
+  if (!friendly) return '';
+  if (!device) return friendly;
+  const rest = friendly.toLowerCase().startsWith(`${device.toLowerCase()} `) ? friendly.slice(device.length + 1).trim() : '';
+  return rest || withoutDevice(friendly, `${device} x`);
+}
 
 /** One of its buttons -- start, pause, resume, stop -- pressed; stop on a second tap. */
 const PressBubble: React.FC<{ entityId: string; label: Parameters<T>[0]; icon: string; confirm?: boolean; color?: string }> = ({
@@ -266,6 +277,65 @@ const SwitchBubble: React.FC<{ entityId: string; device: string; label?: string;
       lit={on}
       onClick={() => void callService('switch', 'toggle', undefined, { entity_id: entityId })}
     />
+  );
+};
+
+/** An option for the next run, as a chip: its own name, lit while on, toggled on a tap. */
+const StyledChip = styled.button`
+  ${pressable}
+  display: inline-flex;
+  align-items: center;
+  gap: ${u(0.4)};
+  min-height: ${u(3.2)};
+  max-width: 100%;
+  padding: 0 ${u(1)} 0 ${u(0.75)};
+  border-radius: ${u(1.6)};
+  font-size: ${u(0.98)};
+  font-weight: 600;
+  color: ${({ theme }) => theme.text.secondary};
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+
+  > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mark {
+    flex: none;
+    font-size: ${u(1.15)};
+  }
+
+  &[aria-pressed='true'] {
+    color: ${({ theme }) => theme.colors.accent};
+    background: color-mix(in srgb, ${({ theme }) => theme.colors.accent} 16%, transparent);
+    border-color: color-mix(in srgb, ${({ theme }) => theme.colors.accent} 35%, transparent);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+  }
+`;
+
+const OptionChip: React.FC<{ entityId: string; device: string; locked: boolean }> = ({ entityId, device, locked }) => {
+  const entity = useEntity(entityId);
+  if (!entity || entity.state === 'unavailable') return null;
+  const on = entity.state === 'on';
+  return (
+    <StyledChip
+      type='button'
+      aria-pressed={on}
+      disabled={locked}
+      onClick={() => void callService('switch', 'toggle', undefined, { entity_id: entityId })}
+    >
+      <Icon className='mark' icon={on ? 'mdi:check-circle' : 'mdi:plus-circle-outline'} />
+      <span>{ownName(entity.attributes.friendly_name as string | undefined, device)}</span>
+    </StyledChip>
   );
 };
 
@@ -476,9 +546,9 @@ const ApplianceSheet: React.FC<{ entityId: string }> = ({ entityId }) => {
         {options.length > 0 && (
           <section>
             <h3>{t('appliance_options')}</h3>
-            <div className='buttons'>
+            <div className='chips'>
               {options.map(id => (
-                <SwitchBubble key={id} entityId={id} device={prefix} />
+                <OptionChip key={id} entityId={id} device={prefix} locked={false} />
               ))}
             </div>
           </section>
