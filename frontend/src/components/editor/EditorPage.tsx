@@ -68,9 +68,13 @@ const SCREEN_ICONS: Record<Screen, string> = {
   json: 'mdi:code-json',
 };
 
+/* The panel draws edge to edge (handle_safe_area, as the dashboard's), so
+   the editor keeps itself clear of Android's status bar, the notch and the
+   gesture bar. */
 const StyledEditor = styled.div`
   position: absolute;
   inset: 0;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   display: flex;
   flex-direction: column;
   background: var(--primary-background-color, #111);
@@ -84,14 +88,15 @@ const StyledToolbar = styled.header`
   display: flex;
   align-items: center;
   gap: 8px;
+  box-sizing: content-box;
   height: 56px;
-  padding: 0 12px;
+  padding: env(safe-area-inset-top) 12px 0;
   background: var(--app-header-background-color, #1c1c1c);
   border-bottom: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
 
   h1 {
     flex: 1;
-    min-width: 0;
+    min-width: 60px;
     font-size: 20px;
     font-weight: 400;
     overflow: hidden;
@@ -103,6 +108,15 @@ const StyledToolbar = styled.header`
     font-size: 13px;
     color: var(--secondary-text-color);
   }
+`;
+
+const StyledStatus = styled.div`
+  flex: none;
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--secondary-text-color);
+  background: var(--secondary-background-color, #1a1a1a);
+  border-bottom: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
 `;
 
 const StyledButton = styled.button<{ $primary?: boolean }>`
@@ -266,7 +280,7 @@ const StyledPreview = styled.aside`
 
   [data-narrow='true'] > & {
     position: fixed;
-    inset: 56px 0 0 0;
+    inset: calc(56px + env(safe-area-inset-top)) 0 0 0;
     z-index: 5;
     border: none;
     background: rgba(0, 0, 0, 0.85);
@@ -966,10 +980,21 @@ const EditorPage: React.FC = () => {
             </StyledIconButton>
           )}
           <h1>{t('editor_title')}</h1>
-          {status && <span className='status'>{status}</span>}
-          <StyledButton type='button' onClick={() => void importFromWall()} title={t('editor_import_hint')}>
-            {t('editor_import')}
-          </StyledButton>
+          {status && !narrow && <span className='status'>{status}</span>}
+          {narrow ? (
+            <StyledIconButton
+              type='button'
+              aria-label={t('editor_import')}
+              title={t('editor_import_hint')}
+              onClick={() => void importFromWall()}
+            >
+              <Icon icon='mdi:import' />
+            </StyledIconButton>
+          ) : (
+            <StyledButton type='button' onClick={() => void importFromWall()} title={t('editor_import_hint')}>
+              {t('editor_import')}
+            </StyledButton>
+          )}
           {compact && (
             <StyledIconButton type='button' aria-label={t('editor_preview')} onClick={() => setPreview(value => !value)}>
               <Icon icon={preview ? 'mdi:close' : 'mdi:cellphone'} />
@@ -978,13 +1003,20 @@ const EditorPage: React.FC = () => {
           <StyledIconButton type='button' aria-label={t('editor_open_dashboard')} onClick={openDashboard}>
             <Icon icon='mdi:open-in-app' />
           </StyledIconButton>
-          <StyledButton type='button' disabled={!dirty} onClick={() => setChanged(null)}>
-            {t('editor_discard')}
-          </StyledButton>
+          {narrow ? (
+            <StyledIconButton type='button' aria-label={t('editor_discard')} disabled={!dirty} onClick={() => setChanged(null)}>
+              <Icon icon='mdi:undo' />
+            </StyledIconButton>
+          ) : (
+            <StyledButton type='button' disabled={!dirty} onClick={() => setChanged(null)}>
+              {t('editor_discard')}
+            </StyledButton>
+          )}
           <StyledButton type='button' $primary disabled={!dirty} onClick={() => void save()}>
             {t('save')}
           </StyledButton>
         </StyledToolbar>
+        {status && narrow && <StyledStatus>{status}</StyledStatus>}
         <StyledBody data-narrow={compact}>
           <StyledNav aria-label={t('editor_title')}>
             {SCREENS.map(item => (

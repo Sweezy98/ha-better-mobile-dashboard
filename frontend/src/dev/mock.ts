@@ -258,6 +258,69 @@ add('sensor.balcony_door', 'tilted', { friendly_name: 'Balcony door', icon: 'mdi
 add('sensor.home_to_work', '23', { friendly_name: 'Home to work', unit_of_measurement: 'min', device_class: 'duration' }, {});
 add('switch.zigbee2mqtt_bridge_permit_join', 'off', { friendly_name: 'Zigbee2MQTT Bridge Permit join' }, {});
 add(
+  'sensor.washer_operation_state',
+  'ready',
+  { friendly_name: 'Washer Operation state' },
+  { area: 'bathroom', device: 'washer', platform: 'homeconnect_ws', key: 'sensor_operation_state' }
+);
+add(
+  'switch.washer_power',
+  'on',
+  { friendly_name: 'washer Power' },
+  { area: 'bathroom', device: 'washer', platform: 'homeconnect_ws', key: 'switch_power_state' }
+);
+add(
+  'select.washer_program',
+  'laundrycare_washer_program_cotton_cotton_cotton',
+  {
+    friendly_name: 'washer Program',
+    options: [
+      'laundrycare_washer_program_cotton_cotton_cotton',
+      'laundrycare_washer_program_easycare',
+      'laundrycare_washer_program_mix',
+      'laundrycare_washer_program_wool',
+      'laundrycare_washer_program_quick15',
+    ],
+  },
+  { area: 'bathroom', device: 'washer', platform: 'homeconnect_ws', key: 'select_program' }
+);
+add(
+  'select.washer_temperature',
+  'gc40',
+  { friendly_name: 'washer Temperature', options: ['cold', 'gc20', 'gc30', 'gc40', 'gc60', 'gc90'] },
+  { area: 'bathroom', device: 'washer', platform: 'homeconnect_ws', key: 'select_laundry_option_temperature' }
+);
+add(
+  'select.washer_spin',
+  'rpm1400',
+  { friendly_name: 'washer Spin', options: ['off', 'rpm400', 'rpm800', 'rpm1200', 'rpm1400', 'rpm1600'] },
+  { area: 'bathroom', device: 'washer', platform: 'homeconnect_ws', key: 'select_laundry_spin_speed' }
+);
+add(
+  'switch.washer_prewash',
+  'off',
+  { friendly_name: 'washer Prewash' },
+  { area: 'bathroom', device: 'washer', platform: 'homeconnect_ws', key: 'switch_prewash' }
+);
+add(
+  'switch.washer_speedperfect',
+  'on',
+  { friendly_name: 'washer SpeedPerfect' },
+  { area: 'bathroom', device: 'washer', platform: 'homeconnect_ws', key: 'switch_speed_perfect' }
+);
+add(
+  'switch.washer_hygiene',
+  'unavailable',
+  { friendly_name: 'washer Hygiene steam' },
+  { area: 'bathroom', device: 'washer', platform: 'homeconnect_ws', key: 'switch_hygiene' }
+);
+add(
+  'sensor.washer_starts',
+  '378',
+  { friendly_name: 'washer Starts' },
+  { area: 'bathroom', device: 'washer', platform: 'homeconnect_ws', key: 'sensor_count_started' }
+);
+add(
   'sensor.dishwasher_operation_state',
   'run',
   { friendly_name: 'Dishwasher Operation state' },

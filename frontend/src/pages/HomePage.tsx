@@ -8,9 +8,9 @@ import Tile, { onColorOf } from '../components/tiles/Tile';
 import { TravelCard } from '../components/travel/Travel';
 import { CoverTile } from '../components/cover/Cover';
 import { StyledColumn } from '../components/base/ui';
-import ApplianceTile, { applianceWorthShowing } from '../components/tiles/ApplianceTile';
+import ApplianceTile from '../components/tiles/ApplianceTile';
 import { useAppliances } from '../hooks/useAppliances';
-import { outsideTemperatureId, pickWeather } from '../components/weather/outside';
+import { outsideInCard, pickWeather } from '../components/weather/outside';
 import { SensorGlance, WeatherGlance } from '../components/cards/GlanceCards';
 import { StyledEmpty, StyledPill, StyledSection, StyledSectionHead, StyledTileGrid } from '../components/base/ui';
 import { useEntity, useHassSelector } from '../ha/store';
@@ -125,9 +125,9 @@ const Glance: React.FC = () => {
   const { config } = useLayoutContext();
   const weather = useHassSelector(hass => pickWeather(hass.states, config.home.weather), undefined);
   const shown = useIdList(hass => {
-    const temperature = outsideTemperatureId(hass.states, config.home.outside);
-    // The temperature is the weather card's own number; the rest go beside it.
-    return config.home.outside.filter(id => hass.states[id] && (!weather || id !== temperature));
+    // The temperature and the humidity are the weather card's own; the rest go under it.
+    const inCard = weather ? outsideInCard(hass.states, config.home.outside) : [];
+    return config.home.outside.filter(id => hass.states[id] && !inCard.includes(id));
   });
   if (!weather && !shown.length) return null;
   return (
@@ -302,7 +302,7 @@ const HomePage: React.FC = () => {
 
   return (
     <StyledPage>
-      <PageHeader title={t('page_home')} eyebrow={name ? `${greeting(t, hour)}, ${name}` : greeting(t, hour)} />
+      <PageHeader title={t('page_home')} eyebrow={name ? `${greeting(t, hour)}, ${name}` : greeting(t, hour)} editable />
       <Chips />
       {config.home.sections.map(id => (
         <div key={id} style={{ display: 'contents' }}>
@@ -313,17 +313,14 @@ const HomePage: React.FC = () => {
   );
 };
 
-/** Dishwashers, washers and dryers -- only while one runs or has finished, so a quiet house shows nothing. */
+/** Dishwashers, washers and dryers, always: off, they say so, and when one runs, how long it has left. */
 const Appliances: React.FC = () => {
-  const { editing } = useUi();
   const ids = useAppliances();
-  const busy = useIdList(hass => ids.filter(id => applianceWorthShowing(hass, id)));
   if (!ids.length) return null;
-  if (!busy.length && !editing) return null;
   return (
     <SectionFrame id='appliances'>
       <StyledColumn>
-        {(editing ? ids : busy).map(id => (
+        {ids.map(id => (
           <ApplianceTile key={id} entityId={id} />
         ))}
       </StyledColumn>

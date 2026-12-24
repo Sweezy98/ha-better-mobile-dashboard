@@ -92,7 +92,7 @@ const IntercomPage: React.FC = () => {
   const doorbells = JSON.parse(key) as Doorbell[];
   return (
     <StyledPage>
-      <PageHeader title={t('page_intercom')} editable={false} />
+      <PageHeader title={t('page_intercom')} />
       {!doorbells.length && <StyledEmpty>{t('intercom_empty')}</StyledEmpty>}
       {doorbells.map(doorbell => (
         <DoorbellView key={doorbell.key} doorbell={doorbell} />

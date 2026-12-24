@@ -111,7 +111,7 @@ const en = {
   people: 'People',
   app: 'This dashboard',
   customize: 'Customize',
-  customize_hint: 'Reorder, hide and pin — saved for you on every device.',
+  customize_hint: 'Pin and unpin your favourites and quick actions — saved for you on every device.',
   edit: 'Edit',
   done: 'Done',
   reload: 'Reload the dashboard',
@@ -382,7 +382,7 @@ const en = {
   editor_weather_entity: 'Weather',
   editor_weather_entity_hint: 'Empty: the first one that forecasts',
   editor_outside: 'Sensors outside',
-  editor_outside_hint: "The first temperature is shown as the weather's own; the others beside it.",
+  editor_outside_hint: 'Your sensors outside: the first temperature and humidity are shown in the weather card, any others under it.',
   editor_travel_entity: 'Travel time sensor',
   editor_maps_key: 'Google Maps API key',
   editor_maps_key_hint: 'With a key the route is drawn with traffic, as on the wall dashboard',
@@ -465,6 +465,8 @@ const en = {
   cover_opening: 'Opening',
   cover_closing: 'Closing',
   appliance_needs_care: 'Something to refill or see to',
+  appliance_options_on: '{n} on',
+  appliance_details: 'Details',
 };
 
 type Key = keyof typeof en;
@@ -575,7 +577,7 @@ const de: Record<Key, string> = {
   people: 'Personen',
   app: 'Dieses Dashboard',
   customize: 'Anpassen',
-  customize_hint: 'Sortieren, ausblenden, anheften — für dich gespeichert, auf jedem Gerät.',
+  customize_hint: 'Favoriten und Schnellaktionen anheften und lösen — für dich gespeichert, auf jedem Gerät.',
   edit: 'Bearbeiten',
   done: 'Fertig',
   reload: 'Dashboard neu laden',
@@ -846,7 +848,7 @@ const de: Record<Key, string> = {
   editor_weather_entity: 'Wetter',
   editor_weather_entity_hint: 'Leer: das erste mit Vorhersage',
   editor_outside: 'Sensoren draußen',
-  editor_outside_hint: 'Die erste Temperatur wird als die des Wetters gezeigt, die anderen daneben.',
+  editor_outside_hint: 'Deine Sensoren draußen: die erste Temperatur und Luftfeuchtigkeit stehen in der Wetterkarte, weitere darunter.',
   editor_travel_entity: 'Fahrzeit-Sensor',
   editor_maps_key: 'Google-Maps-API-Schlüssel',
   editor_maps_key_hint: 'Mit Schlüssel wird die Route samt Verkehr gezeichnet, wie am Wand-Dashboard',
@@ -931,6 +933,8 @@ const de: Record<Key, string> = {
   cover_opening: 'Öffnet',
   cover_closing: 'Schließt',
   appliance_needs_care: 'Etwas nachzufüllen oder zu prüfen',
+  appliance_options_on: '{n} aktiv',
+  appliance_details: 'Details',
 };
 
 export type TranslationKey = Key;

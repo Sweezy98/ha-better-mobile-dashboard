@@ -9,7 +9,9 @@ import { StyledCard, StyledPill, StyledRow, Switch } from '../base/ui';
 import { callService, getHass, useEntity, useHassSelector, useLanguage } from '../../ha/store';
 import { useAdaptiveCover } from '../../hooks/useAdaptiveCover';
 import { useT } from '../../lib/i18n';
-import { closeSheet, openSheet } from '../../layout/ui';
+import { closeSheet, openSheet, useUi } from '../../layout/ui';
+import { useLayoutContext } from '../../layout/LayoutProvider';
+import { toggleIn } from '../../layout/order';
 import { usePress } from '../../hooks/usePress';
 import { COVER_STATES, coverActive, coverFeatures, coverView } from '../../wall/cover';
 import { formatState } from '../../lib/format';
@@ -104,6 +106,25 @@ const StyledTile = styled.div`
     justify-content: center;
     font-size: ${u(1.4)};
     background-color: color-mix(in srgb, ${({ theme }) => theme.colors.warm} 16%, transparent);
+    color: ${({ theme }) => theme.colors.warm};
+  }
+
+  .star {
+    flex: none;
+    margin-left: auto;
+    align-self: flex-start;
+    width: ${u(2.6)};
+    height: ${u(2.6)};
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: ${u(1.3)};
+    background: rgba(0, 0, 0, 0.35);
+    color: ${({ theme }) => theme.text.secondary};
+  }
+
+  .star[aria-pressed='true'] {
     color: ${({ theme }) => theme.colors.warm};
   }
 
@@ -211,6 +232,29 @@ const AcpResume: React.FC<{ entities: AcpEntities }> = ({ entities }) => {
 
 const stop = (event: React.SyntheticEvent) => event.stopPropagation();
 
+/** In edit mode, the star a tile has: in or out of the user's favourites. */
+const FavoriteStar: React.FC<{ entityId: string }> = ({ entityId }) => {
+  const t = useT();
+  const { personal, updatePersonal } = useLayoutContext();
+  const favorite = personal.favorites.includes(entityId);
+  return (
+    <button
+      type='button'
+      className='star'
+      aria-pressed={favorite}
+      aria-label={t(favorite ? 'unfavorite' : 'favorite')}
+      onPointerDown={stop}
+      onPointerUp={stop}
+      onClick={event => {
+        stop(event);
+        updatePersonal(p => ({ ...p, favorites: toggleIn(p.favorites, entityId, !favorite) }));
+      }}
+    >
+      <Icon icon={favorite ? 'mdi:star' : 'mdi:star-outline'} />
+    </button>
+  );
+};
+
 /**
  * A cover, as the wall dashboard's cover tile draws it: what it is, where
  * it stands -- with Adaptive Cover Pro's signs of what steers it, and its
@@ -221,6 +265,7 @@ const stop = (event: React.SyntheticEvent) => event.stopPropagation();
  */
 export const CoverTile: React.FC<{ entityId: string }> = memo(({ entityId }) => {
   const t = useT();
+  const { editing } = useUi();
   const entity = useEntity(entityId);
   const entities = useAdaptiveCover(entityId);
   const prefixes = useHassSelector(hass => namePrefixes(entityId, hass).join('\u0000'), '');
@@ -251,7 +296,7 @@ export const CoverTile: React.FC<{ entityId: string }> = memo(({ entityId }) => 
             {entities && <AcpSigns entities={entities} />}
           </span>
         </span>
-        {entities && <AcpResume entities={entities} />}
+        {editing ? <FavoriteStar entityId={entityId} /> : entities && <AcpResume entities={entities} />}
       </div>
       <div className='buttons' onPointerDown={stop} onPointerUp={stop} onClick={stop}>
         <button type='button' aria-label={t('cover_up')} disabled={!features.open || !view.canOpen} onClick={() => call('open_cover')}>

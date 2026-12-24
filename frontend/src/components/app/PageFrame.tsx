@@ -72,7 +72,7 @@ interface PageHeaderProps {
  * phone its sidebar is a drawer, and the dashboard is full screen -- or the
  * way back out of a room. Right, the pencil that turns on edit mode.
  */
-export const PageHeader: React.FC<PageHeaderProps> = ({ title, eyebrow, onBack, editable = true }) => {
+export const PageHeader: React.FC<PageHeaderProps> = ({ title, eyebrow, onBack, editable = false }) => {
   const t = useT();
   const { editing } = useUi();
   const narrow = useNarrow();

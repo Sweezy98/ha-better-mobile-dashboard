@@ -47,7 +47,8 @@ app never presses a tile behind the bar.
   the moon and the lightning detector (Blitzortung), as on the wall dashboard.
 - **Way to work**: minutes to work from a travel-time sensor; tap for the route on Google Maps.
 - **Quick actions** and **Favorites**: each user's own, set on their phone.
-- **Appliances**: the dishwasher, washer and dryer (Home Connect) while they run or are done.
+- **Appliances**: the dishwasher, washer and dryer (Home Connect), drawn as themselves — off, or
+  with the program and how long it has left.
 
 ### Rooms
 
@@ -135,10 +136,10 @@ outside sensors, the way to work, rooms and Better Lighting's scenes, what count
 (a balcony door's own sensor too), cameras, the home cinema, Music Assistant, appliances,
 energy meters, the system's readings and Zigbee — beside a phone that shows every change before
 it is saved. **Import from wall dashboard** carries over what Better Wall Dashboard already
-knows. Admins can also arrange the house on the phone itself, with the pencil.
+knows.
 
-**For yourself, on your phone.** Favorites and quick actions (the pencil, the star on any tile,
-or the + beside each), and the background picture — from Home Assistant's media library, darker
+**For yourself, on your phone.** Favorites and quick actions (the pencil on Home, the star on a
+tile, or the + beside each), and the background picture — from Home Assistant's media library, darker
 or blurred as you like — under *System → Settings*.
 
 ## Installation

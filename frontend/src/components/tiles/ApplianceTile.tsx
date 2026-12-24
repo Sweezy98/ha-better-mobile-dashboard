@@ -4,14 +4,13 @@ import { u } from '../../theme/theme';
 import { card, pressable } from '../../theme/glass';
 import Icon from '../base/Icon';
 import { useHassSelector } from '../../ha/store';
-import type { Hass } from '../../ha/types';
 import { useAppliance, type ApplianceView } from '../../hooks/useAppliance';
 import ApplianceArt from '../appliance/ApplianceArt';
 import { useLanguage } from '../../ha/store';
 import { useT } from '../../lib/i18n';
 import { formatTime } from '../../wall/compat';
 import { applianceColor, useApplianceState } from '../appliance/applianceView';
-import { applianceEntities, applianceStatus, formatDuration, type ApplianceKind } from '../../wall/appliance';
+import { formatDuration, type ApplianceKind } from '../../wall/appliance';
 import { openSheet } from '../../layout/ui';
 
 const StyledTile = styled.button`
@@ -120,14 +119,6 @@ export function kindFromId(entityId: string): ApplianceKind {
   if (/dish|spul|geschirr/.test(entityId)) return 'dishwasher';
   if (/dryer|trockner/.test(entityId)) return 'dryer';
   return 'washer';
-}
-
-/** Whether a quiet home page shows it: while it runs, waits, is done or wants somebody. */
-export function applianceWorthShowing(hass: Hass, entityId: string): boolean {
-  const found = applianceEntities(entityId, hass.entities as Parameters<typeof applianceEntities>[1]);
-  const operation = found?.operation ? hass.states[found.operation]?.state : hass.states[entityId]?.state;
-  const status = applianceStatus(operation, undefined);
-  return ['running', 'paused', 'delayed', 'finished', 'attention', 'error', 'aborting'].includes(status);
 }
 
 /**

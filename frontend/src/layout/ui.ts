@@ -5,7 +5,7 @@ import type { PageId } from './types';
  * What is on screen: the page, the room opened on it, whether the user is
  * editing, and which sheet is up. Kept outside React so any tile can open a
  * sheet without a context reaching it, and outside the layout because none
- * of it is saved -- except the page, remembered per device.
+ * of it is saved.
  */
 export type SheetRequest =
   | { kind: 'entity'; entityId: string }
@@ -29,17 +29,9 @@ interface UiState {
   sheet: SheetRequest | null;
 }
 
-const PAGE_KEY = 'better-mobile-dashboard:page';
-
-function storedPage(): PageId {
-  try {
-    return (window.localStorage.getItem(PAGE_KEY) as PageId | null) ?? 'home';
-  } catch {
-    return 'home';
-  }
-}
-
-let state: UiState = { page: storedPage(), room: null, editing: false, sheet: null };
+// Every opening of the app starts at home, as a phone's own apps do: the
+// page last open is where somebody was, not where they are going.
+let state: UiState = { page: 'home', room: null, editing: false, sheet: null };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<UiState>): void {
@@ -58,12 +50,8 @@ export function useUi(): UiState {
 }
 
 export function goTo(page: PageId): void {
-  try {
-    window.localStorage.setItem(PAGE_KEY, page);
-  } catch {
-    // Private mode: the page is simply not remembered.
-  }
-  set({ page, room: null, sheet: null });
+  // Editing is the home page's: favourites and quick actions.
+  set({ page, room: null, sheet: null, editing: false });
 }
 
 export const openRoom = (room: string | null): void => set({ room });
@@ -71,3 +59,21 @@ export const setEditing = (editing: boolean): void => set({ editing });
 export const openSheet = (sheet: SheetRequest): void => set({ sheet });
 export const closeSheet = (): void => set({ sheet: null });
 export const openEntity = (entityId: string): void => set({ sheet: { kind: 'entity', entityId } });
+
+/**
+ * Back from the background after a while -- the app switched away from and
+ * opened again, without the page reloading -- the dashboard is at home
+ * again, with nothing left open over it.
+ */
+const AWAY_MS = 10 * 60_000;
+let hiddenAt: number | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = Date.now();
+      return;
+    }
+    if (hiddenAt !== null && Date.now() - hiddenAt >= AWAY_MS) set({ page: 'home', room: null, sheet: null, editing: false });
+    hiddenAt = null;
+  });
+}

@@ -6,9 +6,10 @@ import { getHass, useEntity, useHassSelector, useLanguage } from '../../ha/store
 import { useHistory } from '../../hooks/useHistory';
 import { useForecast } from '../../hooks/useForecast';
 import Sparkline from '../base/Sparkline';
+import Icon from '../base/Icon';
 import { formatNumber, formatState, toNumber } from '../../lib/format';
 import { conditionLabel, isDarkAt, weatherIconUrl } from '../../lib/weather';
-import { outsideTemperature } from '../weather/outside';
+import { outsideHumidity, outsideTemperature } from '../weather/outside';
 import { areaIdOf } from '../../lib/entities';
 import { openEntity, openSheet } from '../../layout/ui';
 import theme from '../../theme/theme';
@@ -159,6 +160,15 @@ const StyledWeather = styled.button`
     white-space: nowrap;
   }
 
+  .humidity {
+    display: flex;
+    align-items: center;
+    gap: ${u(0.25)};
+    margin-top: ${u(0.25)};
+    font-size: ${u(1)};
+    color: ${({ theme }) => theme.colors.humidity};
+  }
+
   .condition {
     margin-top: ${u(0.35)};
     font-size: ${u(1.05)};
@@ -216,12 +226,14 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
   const language = useLanguage();
   const night = useHassSelector(hass => hass.states['sun.sun']?.state === 'below_horizon', false);
   const own = useHassSelector(hass => outsideTemperature(hass.states, outside), null);
+  const ownHumidity = useHassSelector(hass => outsideHumidity(hass.states, outside), null);
   const daily = useForecast(entityId, 'daily');
   const hourly = useForecast(entityId, 'hourly');
   const sun = useEntity('sun.sun');
   const now = Date.now();
   if (!entity) return null;
   const temperature = own ?? toNumber(entity.attributes.temperature);
+  const humidity = ownHumidity ?? toNumber(entity.attributes.humidity);
   const today = daily?.[0];
   const hours = (hourly ?? []).filter(entry => Date.parse(entry.datetime) > now - 1_800_000).slice(0, 6);
   const dark = (time: string) =>
@@ -243,6 +255,12 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
         <span className='condition' style={{ display: 'block' }}>
           {conditionLabel(entity.state, language)}
         </span>
+        {humidity !== null && (
+          <span className='humidity'>
+            <Icon icon='mdi:water-percent' />
+            {formatNumber(humidity, language, 0)} %
+          </span>
+        )}
       </span>
       {hours.length >= 3 && (
         <span className='hours'>

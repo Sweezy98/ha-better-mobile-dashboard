@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { outsideTemperature, pickWeather } from './outside';
+import { outsideHumidity, outsideInCard, outsideTemperature, pickWeather } from './outside';
 import type { HassEntity } from '../../ha/types';
 
 const entity = (entity_id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity =>
@@ -18,10 +18,12 @@ describe('outside', () => {
 
   it("reads the house's own temperature before the provider's", () => {
     const states = {
-      'sensor.humidity': entity('sensor.humidity', '80', { device_class: 'humidity' }),
+      'sensor.humidity': entity('sensor.humidity', '86', { device_class: 'humidity' }),
       'sensor.outside': entity('sensor.outside', '3.4', { device_class: 'temperature' }),
     };
     expect(outsideTemperature(states, ['sensor.humidity', 'sensor.outside'])).toBe(3.4);
     expect(outsideTemperature(states, [])).toBeNull();
+    expect(outsideHumidity(states, ['sensor.humidity', 'sensor.outside'])).toBe(86);
+    expect(outsideInCard(states, ['sensor.humidity', 'sensor.outside', 'sensor.wind'])).toEqual(['sensor.outside', 'sensor.humidity']);
   });
 });

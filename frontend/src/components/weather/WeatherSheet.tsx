@@ -18,7 +18,7 @@ import { useConfig } from '../../layout/LayoutProvider';
 import { compassPoint, conditionLabel, isDarkAt } from '../../lib/weather';
 import { formatNumber, formatTime, formatWeekday, startOfDay } from '../../wall/compat';
 import { isNight } from '../../lib/entities';
-import { outsideTemperature } from './outside';
+import { outsideHumidity, outsideTemperature } from './outside';
 
 const StyledNow = styled.div`
   display: flex;
@@ -260,6 +260,7 @@ const WeatherSheet: React.FC<{ entityId: string }> = ({ entityId }) => {
   const daily = useForecast(entityId, 'daily');
   const now = useNow(600_000);
   const outside = useHassSelector(hass => outsideTemperature(hass.states, config.home.outside), null);
+  const ownHumidity = useHassSelector(hass => outsideHumidity(hass.states, config.home.outside), null);
   const lightning = useLightning();
   const moon = useMoonSensor();
   if (!weather) return null;
@@ -280,7 +281,11 @@ const WeatherSheet: React.FC<{ entityId: string }> = ({ entityId }) => {
   const temperature = outside ?? (typeof a.temperature === 'number' ? a.temperature : undefined);
 
   const facts = [
-    { icon: 'mdi:water-percent', label: t('humidity'), value: number(a.humidity) && `${number(a.humidity)} %` },
+    {
+      icon: 'mdi:water-percent',
+      label: t('humidity'),
+      value: number(ownHumidity ?? a.humidity) && `${number(ownHumidity ?? a.humidity)} %`,
+    },
     {
       icon: 'mdi:weather-windy',
       label: t('wind'),

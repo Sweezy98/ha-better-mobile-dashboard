@@ -4,7 +4,6 @@ import { DEFAULT_CONFIG, DEFAULT_PERSONAL, type Config, type DashboardView, type
 
 const SUBSCRIBE = 'better_mobile_dashboard/subscribe';
 const SAVE_PERSONAL = 'better_mobile_dashboard/save_personal';
-const SAVE_CONFIG = 'better_mobile_dashboard/save_config';
 
 export interface LayoutContextValue {
   view: DashboardView | null;
@@ -12,7 +11,11 @@ export interface LayoutContextValue {
   config: Config;
   personal: Personal;
   isAdmin: boolean;
-  /** Change the house's config -- admins only; null where it cannot be. */
+  /**
+   * Change the house's config: only in the editor's preview. On a phone it
+   * is null, for admins too -- the house is set up in the editor, and a
+   * phone's edit mode is for the user's own favourites and quick actions.
+   */
   updateConfig: ((change: (config: Config) => Config) => void) | null;
   /** Change the user's own favourites, quick actions and background. */
   updatePersonal: (change: (personal: Personal) => Personal) => void;
@@ -78,7 +81,6 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [view, setView] = useState<DashboardView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const personalSave = useDebouncedSave<Personal>(SAVE_PERSONAL, 'personal');
-  const configSave = useDebouncedSave<Config>(SAVE_CONFIG, 'config');
 
   useEffect(() => {
     const hass = getHass();
@@ -100,19 +102,16 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, [ready]);
 
-  const config = configSave.local ?? view?.config ?? DEFAULT_CONFIG;
+  const config = view?.config ?? DEFAULT_CONFIG;
   const personal = personalSave.local ?? view?.personal ?? DEFAULT_PERSONAL;
   const isAdmin = view?.is_admin ?? false;
   const { change: changePersonal, forget: forgetPersonal } = personalSave;
-  const { change: changeConfig } = configSave;
-  const baseConfig = view?.config ?? DEFAULT_CONFIG;
   const basePersonal = view?.personal ?? DEFAULT_PERSONAL;
 
   const updatePersonal = useCallback(
     (edit: (personal: Personal) => Personal) => changePersonal(basePersonal, edit),
     [changePersonal, basePersonal]
   );
-  const updateConfig = useCallback((edit: (config: Config) => Config) => changeConfig(baseConfig, edit), [changeConfig, baseConfig]);
 
   const resetPersonal = useCallback(async () => {
     const hass = getHass();
@@ -130,13 +129,13 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       config,
       personal,
       isAdmin,
-      updateConfig: isAdmin ? updateConfig : null,
+      updateConfig: null,
       updatePersonal,
       resetPersonal,
       hidden,
       preview: false,
     }),
-    [view, error, config, personal, isAdmin, updateConfig, updatePersonal, resetPersonal, hidden]
+    [view, error, config, personal, isAdmin, updatePersonal, resetPersonal, hidden]
   );
   return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;
 };

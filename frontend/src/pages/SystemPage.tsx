@@ -215,7 +215,7 @@ const SystemPage: React.FC = () => {
 
   return (
     <StyledPage>
-      <PageHeader title={t('page_system')} eyebrow={user} editable={false} />
+      <PageHeader title={t('page_system')} eyebrow={user} />
 
       {notifications.length > 0 && (
         <StyledSection>

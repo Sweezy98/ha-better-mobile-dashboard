@@ -13,9 +13,22 @@ export function outsideTemperature(states: Record<string, HassEntity>, outside: 
   return null;
 }
 
-/** That sensor's id, so the row of outside readings does not show it twice. */
-export function outsideTemperatureId(states: Record<string, HassEntity>, outside: string[]): string | undefined {
-  return outside.find(id => states[id]?.attributes.device_class === 'temperature' && !UNAVAILABLE.has(states[id].state));
+/** The first of the outside sensors that reads a humidity, as a number. */
+export function outsideHumidity(states: Record<string, HassEntity>, outside: string[]): number | null {
+  for (const id of outside) {
+    const entity = states[id];
+    if (!entity || entity.attributes.device_class !== 'humidity' || UNAVAILABLE.has(entity.state)) continue;
+    const value = Number(entity.state);
+    if (Number.isFinite(value)) return value;
+  }
+  return null;
+}
+
+/** The ids of those two, so the row of outside readings does not show them a second time. */
+export function outsideInCard(states: Record<string, HassEntity>, outside: string[]): string[] {
+  const first = (deviceClass: string) =>
+    outside.find(id => states[id]?.attributes.device_class === deviceClass && !UNAVAILABLE.has(states[id].state));
+  return [first('temperature'), first('humidity')].filter((id): id is string => Boolean(id));
 }
 
 /**
