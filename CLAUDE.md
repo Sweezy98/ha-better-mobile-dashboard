@@ -445,6 +445,10 @@ this dashboard grows to show those devices.
 
 ### Releases and HACS
 
+- **Every finished request ends in a release.** When the user's request is done
+  and checked, count up the patch version (all four files below), and hand the
+  user the commit, `vX.Y.Z` tag and push commands with the work -- without being
+  asked again. The user asked for this once and for good.
 - **Version plain `MAJOR.MINOR.PATCH` — no `-beta.N` suffix.** Tag `vX.Y.Z` and
   set `manifest.json` `version` to `X.Y.Z` (also `pyproject.toml`,
   `frontend/package.json`). Count up the patch for each release: `0.2.0`,
@@ -456,7 +460,7 @@ this dashboard grows to show those devices.
   compared as numbers everywhere. The move from `0.1.0-beta.10` to `0.2.0` was
   made so the next release sorts above every beta.
 - **Releases are made by `.github/workflows/release.yml`, not by hand.** Pushing a
-  `vX.Y.Z` tag creates the release titled "Better Wall Dashboard vX.Y.Z", marked
+  `vX.Y.Z` tag creates the release titled "Better Mobile Dashboard vX.Y.Z", marked
   latest, with notes from the commit subjects since the previous `v*` tag (bare
   "Version x" bumps dropped, a trailing "; version x" trimmed) and a compare link.
   A tag pushed before the workflow existed, or a release to be rewritten: run the

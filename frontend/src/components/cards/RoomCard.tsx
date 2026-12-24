@@ -14,22 +14,24 @@ import { useT } from '../../lib/i18n';
 import theme from '../../theme/theme';
 
 const StyledRoom = styled.div`
+  ${card}
   ${pressable}
   position: relative;
   display: flex;
-  align-items: center;
-  gap: ${u(0.9)};
-  min-height: ${u(5.6)};
-  padding: ${u(0.7)} ${u(0.8)} ${u(0.7)} ${u(1)};
+  flex-direction: column;
+  gap: ${u(0.25)};
+  /* All the same height, whatever a room has to say. */
+  height: ${u(9.8)};
+  padding: ${u(1)};
   min-width: 0;
   cursor: pointer;
 
-  & + & {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-  }
-
   &[data-hidden='true'] {
     opacity: 0.4;
+  }
+
+  &[data-lit='true'] {
+    --own-sheen: radial-gradient(circle at 0 0, color-mix(in srgb, ${theme.colors.warm} 14%, transparent), transparent 130px);
   }
 
   .icon {
@@ -53,16 +55,9 @@ const StyledRoom = styled.div`
     background: color-mix(in srgb, ${theme.colors.warm} 18%, transparent);
   }
 
-  .text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: ${u(0.15)};
-  }
-
   .name {
-    font-size: ${u(1.12)};
+    margin-top: auto;
+    font-size: ${u(1.1)};
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -72,8 +67,9 @@ const StyledRoom = styled.div`
   .line {
     display: flex;
     align-items: center;
-    gap: ${u(0.5)};
+    gap: ${u(0.4)};
     min-width: 0;
+    height: ${u(1.5)};
     font-size: ${u(0.95)};
     color: ${({ theme }) => theme.text.secondary};
     white-space: nowrap;
@@ -87,31 +83,25 @@ const StyledRoom = styled.div`
     color: ${theme.colors.warm};
   }
 
-  /* What wants noticing: open, playing, heating, someone there. */
-  .signs {
-    flex: none;
-    display: flex;
-    gap: ${u(0.35)};
-    font-size: ${u(1.15)};
-  }
-
-  .signs span {
+  .line .sign {
     display: inline-flex;
     align-items: center;
-    gap: ${u(0.15)};
-    font-size: ${u(0.92)};
-    font-weight: 600;
+    gap: ${u(0.1)};
+    font-size: ${u(1.05)};
   }
 
+  /* The room's lights, a tap away, in the corner. */
   .light {
-    flex: none;
-    width: ${u(3.4)};
-    height: ${u(3.4)};
+    position: absolute;
+    top: ${u(1)};
+    right: ${u(1)};
+    width: ${u(3)};
+    height: ${u(3)};
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: ${u(1.4)};
+    font-size: ${u(1.35)};
     color: ${({ theme }) => theme.text.secondary};
     background: rgba(255, 255, 255, 0.05);
   }
@@ -121,13 +111,10 @@ const StyledRoom = styled.div`
     background: color-mix(in srgb, ${theme.colors.warm} 20%, transparent);
   }
 
-  .chevron {
-    flex: none;
-    font-size: ${u(1.3)};
-    color: ${({ theme }) => theme.text.muted};
-  }
-
   .edit {
+    position: absolute;
+    top: ${u(0.8)};
+    right: ${u(0.8)};
     display: flex;
     gap: ${u(0.3)};
   }
@@ -145,13 +132,11 @@ const StyledRoom = styled.div`
   }
 `;
 
-/** The rooms of one floor, as one card of rows. */
+/** The rooms of one floor: two square-ish tiles a row, all one size. */
 export const StyledRoomList = styled.div`
-  ${card}
-  display: flex;
-  flex-direction: column;
-  padding: ${u(0.2)} 0;
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(${u(14.5)}, 1fr));
+  gap: ${u(0.9)};
 `;
 
 const Reading: React.FC<{ entityId: string }> = ({ entityId }) => {
@@ -160,7 +145,7 @@ const Reading: React.FC<{ entityId: string }> = ({ entityId }) => {
   return <span>{formatState(getHass(), entity)}</span>;
 };
 
-/** A room at a glance, as a row: its climate, what is on, open or playing in it, and its lights a tap away. */
+/** A room at a glance, as a tile: its climate, what is on, open or playing in it, and its lights a tap away. */
 const RoomCard: React.FC<{ areaId: string; order?: string[] }> = ({ areaId, order }) => {
   const t = useT();
   const { editing: phoneEditing } = useUi();
@@ -196,29 +181,48 @@ const RoomCard: React.FC<{ areaId: string; order?: string[] }> = ({ areaId, orde
       <span className='icon'>
         <Icon icon={area.icon || 'mdi:texture-box'} />
       </span>
-      <span className='text'>
-        <span className='name'>{area.name}</span>
-        {(readings || summary.lights > 0) && (
-          <span className='line'>
-            {summary.temperature && <Reading entityId={summary.temperature} />}
-            {summary.temperature && summary.humidity && <span>·</span>}
-            {summary.humidity && <Reading entityId={summary.humidity} />}
-            {readings && summary.lights > 0 && <span>·</span>}
-            {summary.lights > 0 && (
-              <span className='lit'>
-                <Icon icon='mdi:lightbulb-on' /> {summary.lights}
-              </span>
-            )}
+      <span className='name'>{area.name}</span>
+      <span className='line'>
+        {summary.temperature && <Reading entityId={summary.temperature} />}
+        {summary.temperature && summary.humidity && <span>·</span>}
+        {summary.humidity && <Reading entityId={summary.humidity} />}
+        {summary.lights > 0 && (
+          <>
+            {readings && <span>·</span>}
+            <span className='lit'>
+              <Icon icon='mdi:lightbulb-on' /> {summary.lights}
+            </span>
+          </>
+        )}
+        {summary.open > 0 && (
+          <span className='sign' style={{ color: theme.colors.alert }}>
+            <Icon icon='mdi:window-open-variant' />
+            {summary.open > 1 && summary.open}
+          </span>
+        )}
+        {summary.playing > 0 && (
+          <span className='sign' style={{ color: theme.colors.media }}>
+            <Icon icon='mdi:music' />
+          </span>
+        )}
+        {summary.climate > 0 && (
+          <span className='sign' style={{ color: theme.colors.heat }}>
+            <Icon icon='mdi:fire' />
+          </span>
+        )}
+        {summary.motion && (
+          <span className='sign' style={{ color: theme.colors.accent }}>
+            <Icon icon='mdi:motion-sensor' />
           </span>
         )}
       </span>
       {editing ? (
         <span className='edit' onClick={event => event.stopPropagation()}>
           <button type='button' aria-label={t('move_up')} onClick={() => reorder(-1)}>
-            <Icon icon='mdi:chevron-up' />
+            <Icon icon='mdi:chevron-left' />
           </button>
           <button type='button' aria-label={t('move_down')} onClick={() => reorder(1)}>
-            <Icon icon='mdi:chevron-down' />
+            <Icon icon='mdi:chevron-right' />
           </button>
           <button
             type='button'
@@ -229,47 +233,20 @@ const RoomCard: React.FC<{ areaId: string; order?: string[] }> = ({ areaId, orde
           </button>
         </span>
       ) : (
-        <>
-          <span className='signs'>
-            {summary.open > 0 && (
-              <span style={{ color: theme.colors.alert }} title={t('openings')}>
-                <Icon icon='mdi:window-open-variant' />
-                {summary.open > 1 && summary.open}
-              </span>
-            )}
-            {summary.playing > 0 && (
-              <span style={{ color: theme.colors.media }}>
-                <Icon icon='mdi:music' />
-              </span>
-            )}
-            {summary.climate > 0 && (
-              <span style={{ color: theme.colors.heat }}>
-                <Icon icon='mdi:fire' />
-              </span>
-            )}
-            {summary.motion && (
-              <span style={{ color: theme.colors.accent }}>
-                <Icon icon='mdi:motion-sensor' />
-              </span>
-            )}
-          </span>
-          {summary.hasLights ? (
-            <button
-              type='button'
-              className='light'
-              aria-pressed={summary.lights > 0}
-              aria-label={summary.lights ? t('all_off') : t('all_on')}
-              onClick={event => {
-                event.stopPropagation();
-                switchLights();
-              }}
-            >
-              <Icon icon={summary.lights ? 'mdi:lightbulb-on' : 'mdi:lightbulb-outline'} />
-            </button>
-          ) : (
-            <Icon className='chevron' icon='mdi:chevron-right' />
-          )}
-        </>
+        summary.hasLights && (
+          <button
+            type='button'
+            className='light'
+            aria-pressed={summary.lights > 0}
+            aria-label={summary.lights ? t('all_off') : t('all_on')}
+            onClick={event => {
+              event.stopPropagation();
+              switchLights();
+            }}
+          >
+            <Icon icon={summary.lights ? 'mdi:lightbulb-on' : 'mdi:lightbulb-outline'} />
+          </button>
+        )
       )}
     </StyledRoom>
   );

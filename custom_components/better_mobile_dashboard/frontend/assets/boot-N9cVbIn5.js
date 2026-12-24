@@ -2770,22 +2770,24 @@ Error generating stack: `+e.message+`
     overflow: hidden;
   }
 `,ub={scene:N.colors.warm,script:N.colors.accent,automation:N.colors.accent,button:N.colors.accent,input_button:N.colors.accent,input_boolean:N.colors.success,switch:N.colors.success,light:N.colors.warm,lock:N.colors.alert,alarm_control_panel:N.colors.alert},db=({entityId:e})=>{let t=I(e),{editing:n}=sc(),r=z(e)===`light`?od(e,t?.attributes):ub[z(e)]??N.colors.accent,i=td(()=>{if(n)return pc(e);Eo(e)||es(e)?bu(e):pc(e)},()=>pc(e)),a=Eo(e)&&ls(t);return R.jsxs(lb,{type:`button`,"data-on":a,style:{"--tint":r},...i,children:[R.jsx(`span`,{className:`square`,children:R.jsx(B,{entity:t,entityId:e})}),R.jsx(`span`,{className:`label`,children:ps(t,e)})]})},fb=()=>{let e=V(),{personal:t}=go(),n=C6(e=>t.quick_actions.filter(t=>e.states[t]));return n.length?R.jsx(cb,{children:n.map(e=>R.jsx(db,{entityId:e},e))}):R.jsx(ul,{children:e(`quick_actions_empty`)})},pb=()=>{let e=V(),{personal:t}=go(),n=C6(e=>t.favorites.filter(t=>e.states[t]));return n.length?R.jsx(dl,{children:n.map(e=>z(e)===`cover`?R.jsx(w0,{entityId:e},e):R.jsx(cd,{entityId:e,showArea:!0},e))}):R.jsx(ul,{children:e(`favorites_empty`)})},mb=({target:e})=>{let t=V();return R.jsx(H,{type:`button`,"aria-label":t(`add`),onClick:()=>dc({kind:`pick`,target:e}),children:R.jsx(B,{className:`icon`,icon:`mdi:plus`})})},hb=()=>{let e=V(),t=of(),{config:n}=go(),{editing:r}=sc(),i=F(e=>e.user?.name?.split(` `)[0]??``,``),a=new Date(t).getHours(),o={glance:R.jsx(ab,{id:`glance`,title:r?void 0:``,action:null,children:R.jsx(sb,{})}),travel:n.home.travel.entity?R.jsx(ab,{id:`travel`,title:r?void 0:``,action:null,children:R.jsx(a3,{travel:n.home.travel})}):null,quick_actions:R.jsx(ab,{id:`quick_actions`,action:R.jsx(mb,{target:`quick_actions`}),children:R.jsx(fb,{})}),favorites:R.jsx(ab,{id:`favorites`,action:R.jsx(mb,{target:`favorites`}),children:R.jsx(pb,{})}),appliances:R.jsx(gb,{})};return R.jsxs(u6,{children:[R.jsx(l6,{title:e(`page_home`),eyebrow:i?`${nb(e,a)}, ${i}`:nb(e,a),editable:!0}),R.jsx(S6,{}),n.home.sections.map(e=>R.jsx(`div`,{style:{display:`contents`},children:o[e]},e))]})},gb=()=>{let e=w6();return e.length?R.jsx(ab,{id:`appliances`,children:R.jsx(yl,{children:e.map(e=>R.jsx(o1,{entityId:e},e))})}):null},_b=null;function vb(e){let t=Object.keys(e.states).length;if(_b&&_b.entities===e.entities&&_b.devices===e.devices&&_b.ids===t)return _b.index;let n=new Map;for(let t of Object.keys(e.states)){let r=fs(t,e)??``,i=n.get(r);i?i.push(t):n.set(r,[t])}return _b={entities:e.entities,devices:e.devices,ids:t,index:n},n}function yb(e,t){return e.startsWith(`light.`)&&t?.bl_room_id!==void 0}function bb(e,t){if(!e)return null;let n=Math.round((Date.parse(e)-t)/1e3);return Number.isFinite(n)&&n>0?n:null}function xb(e,t,n){if(!e.length)return;let r=t===void 0?-1:e.indexOf(t);return r<0?n>0?e[0]:e[e.length-1]:e[(r+n+e.length)%e.length]}function Sb(e,t,n){let r=[];return e.bl_presence===!0&&r.push(`presence`),e.bl_presence===!1&&r.push(`nobody`),e.bl_night===!0&&r.push(`night`),e.bl_simulating===!0&&r.push(`simulating`),t&&!n&&e.bl_held_by_hand!==void 0&&r.push(e.bl_held_by_hand?`by_hand`:`automatic`),r}function Cb(e,t,n=new Set){let r=t[e]?.attributes.entity_id;if(!Array.isArray(r))return n;for(let e of r)typeof e!=`string`||n.has(e)||(n.add(e),Cb(e,t,n));return n}function wb(e,t,n){let r=fs(e,n);if(r)return r;let i=new Map;for(let r of Cb(e,t)){let e=fs(r,n);e&&i.set(e,(i.get(e)??0)+1)}let a=null;for(let[e,t]of i)(a===null||t>i.get(a))&&(a=e);return a}var Tb=null;function Eb(e,t,n){if(e===null)return[];if(!Tb||Tb.states!==t||Tb.entities!==n.entities){let e=new Map;for(let r of Object.keys(t).sort()){if(!yb(r,t[r]?.attributes))continue;let i=wb(r,t,n);i&&e.set(i,[...e.get(i)??[],r])}Tb={states:t,entities:n.entities,map:e}}return Tb.map.get(e)??[]}var e8=null;function t8(e,t){if(e8&&e8.states===e&&e8.entities===t.entities)return e8.hidden;let n=new Set,r=Object.keys(e).filter(t=>yb(t,e[t]?.attributes));for(let t of r){n.add(t);for(let r of Cb(t,e))n.add(r)}for(let t of Object.keys(e)){if(!t.startsWith(`light.`)||n.has(t))continue;let r=Cb(t,e);r.size&&[...r].every(e=>n.has(e))&&n.add(t)}for(let[e,r]of Object.entries(t.entities))(r.platform===`better_lighting`||r.platform===`adaptive_cover_pro`)&&n.add(e);return e8={states:e,entities:t.entities,hidden:n},n}function n8(e,t,n){let r=t8(e.states,e),i=(vb(e).get(t)??[]).filter(t=>z(t)===`light`&&!r.has(t)&&us(t,e,e.states,n));return[...Eb(t,e.states,e).filter(e=>!n.has(e)),...i]}function r8(e,t,n){let r=e.areas[t];if(!r)return``;let i=vb(e).get(t)??[],a=bs(r,`temperature`,e,e.states,i),o=bs(r,`humidity`,e,e.states,i),s=n8(e,t,n),c=s.filter(t=>e.states[t]?.state===`on`).length,l=0,u=0,d=0,f=0;for(let t of i){let r=e.states[t];if(!r||!us(t,e,e.states,n))continue;let i=z(t);if(i!==`light`){if(i===`media_player`&&r.state===`playing`)u++;else if(as(r)&&os(r))l++;else if(ss(r)&&r.state===`on`)d=1;else if(i===`climate`){let e=r.attributes.hvac_action;(e===`heating`||e===`cooling`)&&f++}}}return[a??``,o??``,c,l,u,d,f,+!!s.length].join(`|`)}function i8(e){let[t,n,r,i,a,o,s,c]=e.split(`|`);return{temperature:t||null,humidity:n||null,lights:Number(r)||0,open:Number(i)||0,playing:Number(a)||0,motion:o===`1`,climate:Number(s)||0,hasLights:c===`1`}}var a8=j.div`
+  ${bo}
   ${So}
   position: relative;
   display: flex;
-  align-items: center;
-  gap: ${M(.9)};
-  min-height: ${M(5.6)};
-  padding: ${M(.7)} ${M(.8)} ${M(.7)} ${M(1)};
+  flex-direction: column;
+  gap: ${M(.25)};
+  /* All the same height, whatever a room has to say. */
+  height: ${M(9.8)};
+  padding: ${M(1)};
   min-width: 0;
   cursor: pointer;
 
-  & + & {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-  }
-
   &[data-hidden='true'] {
     opacity: 0.4;
+  }
+
+  &[data-lit='true'] {
+    --own-sheen: radial-gradient(circle at 0 0, color-mix(in srgb, ${N.colors.warm} 14%, transparent), transparent 130px);
   }
 
   .icon {
@@ -2809,16 +2811,9 @@ Error generating stack: `+e.message+`
     background: color-mix(in srgb, ${N.colors.warm} 18%, transparent);
   }
 
-  .text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: ${M(.15)};
-  }
-
   .name {
-    font-size: ${M(1.12)};
+    margin-top: auto;
+    font-size: ${M(1.1)};
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2828,8 +2823,9 @@ Error generating stack: `+e.message+`
   .line {
     display: flex;
     align-items: center;
-    gap: ${M(.5)};
+    gap: ${M(.4)};
     min-width: 0;
+    height: ${M(1.5)};
     font-size: ${M(.95)};
     color: ${({theme:e})=>e.text.secondary};
     white-space: nowrap;
@@ -2843,31 +2839,25 @@ Error generating stack: `+e.message+`
     color: ${N.colors.warm};
   }
 
-  /* What wants noticing: open, playing, heating, someone there. */
-  .signs {
-    flex: none;
-    display: flex;
-    gap: ${M(.35)};
-    font-size: ${M(1.15)};
-  }
-
-  .signs span {
+  .line .sign {
     display: inline-flex;
     align-items: center;
-    gap: ${M(.15)};
-    font-size: ${M(.92)};
-    font-weight: 600;
+    gap: ${M(.1)};
+    font-size: ${M(1.05)};
   }
 
+  /* The room's lights, a tap away, in the corner. */
   .light {
-    flex: none;
-    width: ${M(3.4)};
-    height: ${M(3.4)};
+    position: absolute;
+    top: ${M(1)};
+    right: ${M(1)};
+    width: ${M(3)};
+    height: ${M(3)};
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: ${M(1.4)};
+    font-size: ${M(1.35)};
     color: ${({theme:e})=>e.text.secondary};
     background: rgba(255, 255, 255, 0.05);
   }
@@ -2877,13 +2867,10 @@ Error generating stack: `+e.message+`
     background: color-mix(in srgb, ${N.colors.warm} 20%, transparent);
   }
 
-  .chevron {
-    flex: none;
-    font-size: ${M(1.3)};
-    color: ${({theme:e})=>e.text.muted};
-  }
-
   .edit {
+    position: absolute;
+    top: ${M(.8)};
+    right: ${M(.8)};
     display: flex;
     gap: ${M(.3)};
   }
@@ -2900,12 +2887,10 @@ Error generating stack: `+e.message+`
     color: ${({theme:e})=>e.text.secondary};
   }
 `,o8=j.div`
-  ${bo}
-  display: flex;
-  flex-direction: column;
-  padding: ${M(.2)} 0;
-  overflow: hidden;
-`,s8=({entityId:e})=>{let t=I(e);return!t||t.state===`unavailable`||t.state===`unknown`?null:R.jsx(`span`,{children:uu(P(),t)})},c8=k.memo(({areaId:e,order:t})=>{let n=V(),{editing:r}=sc(),{hidden:i,config:a,updateConfig:o}=go(),s=r&&o!==null,c=o??(()=>void 0),l=F(t=>t.areas[e],void 0),u=F(t=>r8(t,e,i),``);if(!l)return null;let d=i8(u),f=a.rooms.hidden.includes(e),p=()=>{s||(cc(`rooms`),lc(e))},m=()=>{let t=P();t&&Su(n8(t,e,i),d.lights===0)},h=n=>c(r=>({...r,rooms:{...r.rooms,order:nd(t??r.rooms.order,e,n)}})),g=d.temperature||d.humidity;return R.jsxs(a8,{role:`button`,tabIndex:0,"data-hidden":s&&f,"data-lit":d.lights>0,onClick:p,onKeyDown:e=>e.key===`Enter`&&p(),children:[R.jsx(`span`,{className:`icon`,children:R.jsx(B,{icon:l.icon||`mdi:texture-box`})}),R.jsxs(`span`,{className:`text`,children:[R.jsx(`span`,{className:`name`,children:l.name}),(g||d.lights>0)&&R.jsxs(`span`,{className:`line`,children:[d.temperature&&R.jsx(s8,{entityId:d.temperature}),d.temperature&&d.humidity&&R.jsx(`span`,{children:`·`}),d.humidity&&R.jsx(s8,{entityId:d.humidity}),g&&d.lights>0&&R.jsx(`span`,{children:`·`}),d.lights>0&&R.jsxs(`span`,{className:`lit`,children:[R.jsx(B,{icon:`mdi:lightbulb-on`}),` `,d.lights]})]})]}),s?R.jsxs(`span`,{className:`edit`,onClick:e=>e.stopPropagation(),children:[R.jsx(`button`,{type:`button`,"aria-label":n(`move_up`),onClick:()=>h(-1),children:R.jsx(B,{icon:`mdi:chevron-up`})}),R.jsx(`button`,{type:`button`,"aria-label":n(`move_down`),onClick:()=>h(1),children:R.jsx(B,{icon:`mdi:chevron-down`})}),R.jsx(`button`,{type:`button`,"aria-label":n(f?`unhide`:`hide`),onClick:()=>c(t=>({...t,rooms:{...t.rooms,hidden:rd(t.rooms.hidden,e,!f)}})),children:R.jsx(B,{icon:f?`mdi:eye-off`:`mdi:eye`})})]}):R.jsxs(R.Fragment,{children:[R.jsxs(`span`,{className:`signs`,children:[d.open>0&&R.jsxs(`span`,{style:{color:N.colors.alert},title:n(`openings`),children:[R.jsx(B,{icon:`mdi:window-open-variant`}),d.open>1&&d.open]}),d.playing>0&&R.jsx(`span`,{style:{color:N.colors.media},children:R.jsx(B,{icon:`mdi:music`})}),d.climate>0&&R.jsx(`span`,{style:{color:N.colors.heat},children:R.jsx(B,{icon:`mdi:fire`})}),d.motion&&R.jsx(`span`,{style:{color:N.colors.accent},children:R.jsx(B,{icon:`mdi:motion-sensor`})})]}),d.hasLights?R.jsx(`button`,{type:`button`,className:`light`,"aria-pressed":d.lights>0,"aria-label":d.lights?n(`all_off`):n(`all_on`),onClick:e=>{e.stopPropagation(),m()},children:R.jsx(B,{icon:d.lights?`mdi:lightbulb-on`:`mdi:lightbulb-outline`})}):R.jsx(B,{className:`chevron`,icon:`mdi:chevron-right`})]})]})}),l8=j.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(${M(14.5)}, 1fr));
+  gap: ${M(.9)};
+`,s8=({entityId:e})=>{let t=I(e);return!t||t.state===`unavailable`||t.state===`unknown`?null:R.jsx(`span`,{children:uu(P(),t)})},c8=k.memo(({areaId:e,order:t})=>{let n=V(),{editing:r}=sc(),{hidden:i,config:a,updateConfig:o}=go(),s=r&&o!==null,c=o??(()=>void 0),l=F(t=>t.areas[e],void 0),u=F(t=>r8(t,e,i),``);if(!l)return null;let d=i8(u),f=a.rooms.hidden.includes(e),p=()=>{s||(cc(`rooms`),lc(e))},m=()=>{let t=P();t&&Su(n8(t,e,i),d.lights===0)},h=n=>c(r=>({...r,rooms:{...r.rooms,order:nd(t??r.rooms.order,e,n)}})),g=d.temperature||d.humidity;return R.jsxs(a8,{role:`button`,tabIndex:0,"data-hidden":s&&f,"data-lit":d.lights>0,onClick:p,onKeyDown:e=>e.key===`Enter`&&p(),children:[R.jsx(`span`,{className:`icon`,children:R.jsx(B,{icon:l.icon||`mdi:texture-box`})}),R.jsx(`span`,{className:`name`,children:l.name}),R.jsxs(`span`,{className:`line`,children:[d.temperature&&R.jsx(s8,{entityId:d.temperature}),d.temperature&&d.humidity&&R.jsx(`span`,{children:`·`}),d.humidity&&R.jsx(s8,{entityId:d.humidity}),d.lights>0&&R.jsxs(R.Fragment,{children:[g&&R.jsx(`span`,{children:`·`}),R.jsxs(`span`,{className:`lit`,children:[R.jsx(B,{icon:`mdi:lightbulb-on`}),` `,d.lights]})]}),d.open>0&&R.jsxs(`span`,{className:`sign`,style:{color:N.colors.alert},children:[R.jsx(B,{icon:`mdi:window-open-variant`}),d.open>1&&d.open]}),d.playing>0&&R.jsx(`span`,{className:`sign`,style:{color:N.colors.media},children:R.jsx(B,{icon:`mdi:music`})}),d.climate>0&&R.jsx(`span`,{className:`sign`,style:{color:N.colors.heat},children:R.jsx(B,{icon:`mdi:fire`})}),d.motion&&R.jsx(`span`,{className:`sign`,style:{color:N.colors.accent},children:R.jsx(B,{icon:`mdi:motion-sensor`})})]}),s?R.jsxs(`span`,{className:`edit`,onClick:e=>e.stopPropagation(),children:[R.jsx(`button`,{type:`button`,"aria-label":n(`move_up`),onClick:()=>h(-1),children:R.jsx(B,{icon:`mdi:chevron-left`})}),R.jsx(`button`,{type:`button`,"aria-label":n(`move_down`),onClick:()=>h(1),children:R.jsx(B,{icon:`mdi:chevron-right`})}),R.jsx(`button`,{type:`button`,"aria-label":n(f?`unhide`:`hide`),onClick:()=>c(t=>({...t,rooms:{...t.rooms,hidden:rd(t.rooms.hidden,e,!f)}})),children:R.jsx(B,{icon:f?`mdi:eye-off`:`mdi:eye`})})]}):d.hasLights&&R.jsx(`button`,{type:`button`,className:`light`,"aria-pressed":d.lights>0,"aria-label":d.lights?n(`all_off`):n(`all_on`),onClick:e=>{e.stopPropagation(),m()},children:R.jsx(B,{icon:d.lights?`mdi:lightbulb-on`:`mdi:lightbulb-outline`})})]})}),l8=j.div`
   ${bo}
   ${xo}
   display: flex;
