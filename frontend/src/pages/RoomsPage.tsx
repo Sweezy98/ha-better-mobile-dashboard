@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import styled from 'styled-components';
 import { u } from '../theme/theme';
 import { PageHeader, StyledPage } from '../components/app/PageFrame';
-import RoomCard from '../components/cards/RoomCard';
+import RoomCard, { StyledRoomList } from '../components/cards/RoomCard';
 import Tile from '../components/tiles/Tile';
 import BetterLightingCard from '../components/tiles/BetterLightingCard';
 import { StyledColumn } from '../components/base/ui';
@@ -10,7 +10,7 @@ import ApplianceTile from '../components/tiles/ApplianceTile';
 import { CoverTile } from '../components/cover/Cover';
 import { useAppliances } from '../hooks/useAppliances';
 import { HOMECONNECT_WS } from '../wall/appliance';
-import { isRoomLight } from '../wall/betterLighting';
+import { controlledIds, roomLightsIn } from '../lib/controlled';
 import Icon from '../components/base/Icon';
 import Reading from '../components/cards/Reading';
 import { StyledCard, StyledEmpty, StyledPill, StyledSection, StyledSectionHead } from '../components/base/ui';
@@ -57,11 +57,11 @@ const RoomList: React.FC = () => {
   const grouped = !layout.rooms.order.length && groups.some(group => group.floor);
   if (!grouped) {
     return (
-      <StyledGrid>
+      <StyledRoomList>
         {ids.map(id => (
           <RoomCard key={id} areaId={id} order={ids} />
         ))}
-      </StyledGrid>
+      </StyledRoomList>
     );
   }
   return (
@@ -72,11 +72,11 @@ const RoomList: React.FC = () => {
             {group.floor?.icon && <Icon icon={group.floor.icon} />}
             <h2>{group.floor?.name ?? t('no_area')}</h2>
           </StyledSectionHead>
-          <StyledGrid>
+          <StyledRoomList>
             {group.areas.map(area => (
               <RoomCard key={area.area_id} areaId={area.area_id} order={ids} />
             ))}
-          </StyledGrid>
+          </StyledRoomList>
         </StyledSection>
       ))}
     </>
@@ -107,21 +107,17 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
   const joined = useIdList(hass => {
     const groups = areaEntities(areaId, hass, hass.states, visible, areaId ? areaIndex(hass).get(areaId) : undefined);
     // A Home Connect appliance is one tile of its own, not its dozens of
-    // entities; a Better Lighting room's scene select is on its card.
-    const own = (id: string) => {
-      const platform = hass.entities[id]?.platform;
-      return platform !== HOMECONNECT_WS && !(platform === 'better_lighting' && id.startsWith('select.'));
-    };
+    // entities; a Better Lighting room is its card, not its lamps; a cover
+    // Adaptive Cover Pro drives is one tile, not that and ACP's proxy.
+    const controlled = controlledIds(hass.states, hass);
+    const own = (id: string) => hass.entities[id]?.platform !== HOMECONNECT_WS && !controlled.has(id);
     return GROUPS.flatMap(group => (groups.get(group) ?? []).filter(own).map(id => `${group}:${id}`));
   });
   const appliances = useAppliances();
   const roomAppliances = useIdList(hass => appliances.filter(id => areaIdOf(id, hass) === areaId));
-  // Better Lighting's room lights first, as cards of their own.
-  const roomLights = useIdList(hass =>
-    (joined.filter(item => item.startsWith('lights:')).map(item => item.slice(7)) ?? []).filter(id =>
-      isRoomLight(id, hass.states[id]?.attributes)
-    )
-  );
+  // Better Lighting's room lights first, as cards of their own: Better
+  // Lighting makes them without an area, so they go where their lamps are.
+  const roomLights = useIdList(hass => roomLightsIn(areaId, hass.states, hass).filter(id => !visible.has(id)));
   const byGroup = useMemo(() => {
     const map = new Map<Group, string[]>();
     for (const item of joined) {
@@ -136,7 +132,7 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
   return (
     <StyledPage>
       <PageHeader title={title ?? area?.name ?? t('unassigned')} onBack={onBack} />
-      {!joined.length && !roomAppliances.length && <StyledEmpty>{t('room_empty')}</StyledEmpty>}
+      {!joined.length && !roomAppliances.length && !roomLights.length && <StyledEmpty>{t('room_empty')}</StyledEmpty>}
       {roomLights.map(id => (
         <BetterLightingCard key={id} entityId={id} name={area?.name} />
       ))}
@@ -159,9 +155,9 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
             </StyledReadings>
           ) : (
             <StyledGrid>
-              {(byGroup.get(group) ?? [])
-                .filter(id => !roomLights.includes(id))
-                .map(id => (group === 'covers' ? <CoverTile key={id} entityId={id} /> : <Tile key={id} entityId={id} />))}
+              {(byGroup.get(group) ?? []).map(id =>
+                group === 'covers' ? <CoverTile key={id} entityId={id} /> : <Tile key={id} entityId={id} />
+              )}
             </StyledGrid>
           )}
         </StyledSection>

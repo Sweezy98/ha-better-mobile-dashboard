@@ -467,6 +467,9 @@ const en = {
   appliance_needs_care: 'Something to refill or see to',
   appliance_options_on: '{n} on',
   appliance_details: 'Details',
+  appliance_level_full: 'Full',
+  appliance_level_low: 'Low',
+  appliance_level_empty: 'Empty',
 };
 
 type Key = keyof typeof en;
@@ -935,6 +938,9 @@ const de: Record<Key, string> = {
   appliance_needs_care: 'Etwas nachzufüllen oder zu prüfen',
   appliance_options_on: '{n} aktiv',
   appliance_details: 'Details',
+  appliance_level_full: 'Voll',
+  appliance_level_low: 'Fast leer',
+  appliance_level_empty: 'Leer',
 };
 
 export type TranslationKey = Key;

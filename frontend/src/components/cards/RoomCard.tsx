@@ -4,7 +4,8 @@ import { u } from '../../theme/theme';
 import { card, pressable } from '../../theme/glass';
 import Icon from '../base/Icon';
 import { getHass, useEntity, useHassSelector } from '../../ha/store';
-import { parseSummary, roomSummaryKey } from '../../lib/summary';
+import { parseSummary, roomLightIds, roomSummaryKey } from '../../lib/summary';
+import { turn } from '../../lib/actions';
 import { formatState } from '../../lib/format';
 import { useLayoutContext } from '../../layout/LayoutProvider';
 import { goTo, openRoom, useUi } from '../../layout/ui';
@@ -13,51 +14,54 @@ import { useT } from '../../lib/i18n';
 import theme from '../../theme/theme';
 
 const StyledRoom = styled.div`
-  ${card}
   ${pressable}
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: ${u(0.8)};
-  padding: ${u(1.1)};
+  align-items: center;
+  gap: ${u(0.9)};
+  min-height: ${u(5.6)};
+  padding: ${u(0.7)} ${u(0.8)} ${u(0.7)} ${u(1)};
   min-width: 0;
-  min-height: ${u(8.6)};
   cursor: pointer;
 
-  &[data-compact='true'] {
-    width: ${u(14)};
+  & + & {
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
   }
 
   &[data-hidden='true'] {
     opacity: 0.4;
   }
 
-  &[data-lit='true'] {
-    --own-sheen: radial-gradient(circle at 0 0, color-mix(in srgb, ${theme.colors.warm} 20%, transparent), transparent 200px);
-  }
-
-  .head {
-    display: flex;
-    align-items: center;
-    gap: ${u(0.7)};
-  }
-
   .icon {
     flex: none;
-    width: ${u(2.8)};
-    height: ${u(2.8)};
+    width: ${u(3)};
+    height: ${u(3)};
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: ${u(1.35)};
+    font-size: ${u(1.45)};
     background: ${({ theme }) => theme.surface.icon};
     color: ${({ theme }) => theme.text.secondary};
+    transition:
+      background 0.2s ease,
+      color 0.2s ease;
+  }
+
+  &[data-lit='true'] .icon {
+    color: ${theme.colors.warm};
+    background: color-mix(in srgb, ${theme.colors.warm} 18%, transparent);
+  }
+
+  .text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: ${u(0.15)};
   }
 
   .name {
-    flex: 1;
-    min-width: 0;
     font-size: ${u(1.12)};
     font-weight: 600;
     overflow: hidden;
@@ -65,39 +69,62 @@ const StyledRoom = styled.div`
     white-space: nowrap;
   }
 
-  .readings {
+  .line {
     display: flex;
-    gap: ${u(0.8)};
-    font-size: ${u(1.02)};
+    align-items: center;
+    gap: ${u(0.5)};
+    min-width: 0;
+    font-size: ${u(0.95)};
     color: ${({ theme }) => theme.text.secondary};
     white-space: nowrap;
     overflow: hidden;
   }
 
-  .readings span {
+  .line .lit {
     display: inline-flex;
     align-items: center;
-    gap: ${u(0.2)};
+    gap: ${u(0.15)};
+    color: ${theme.colors.warm};
   }
 
-  .badges {
+  /* What wants noticing: open, playing, heating, someone there. */
+  .signs {
+    flex: none;
     display: flex;
-    flex-wrap: wrap;
-    gap: ${u(0.4)};
-    min-height: ${u(2.2)};
+    gap: ${u(0.35)};
+    font-size: ${u(1.15)};
   }
 
-  .badge {
+  .signs span {
     display: inline-flex;
     align-items: center;
-    gap: ${u(0.25)};
-    height: ${u(2.2)};
-    padding: 0 ${u(0.65)};
-    border-radius: ${u(1.1)};
+    gap: ${u(0.15)};
     font-size: ${u(0.92)};
     font-weight: 600;
-    background: color-mix(in srgb, var(--badge) 18%, transparent);
-    color: var(--badge);
+  }
+
+  .light {
+    flex: none;
+    width: ${u(3.4)};
+    height: ${u(3.4)};
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: ${u(1.4)};
+    color: ${({ theme }) => theme.text.secondary};
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .light[aria-pressed='true'] {
+    color: ${theme.colors.warm};
+    background: color-mix(in srgb, ${theme.colors.warm} 20%, transparent);
+  }
+
+  .chevron {
+    flex: none;
+    font-size: ${u(1.3)};
+    color: ${({ theme }) => theme.text.muted};
   }
 
   .edit {
@@ -118,19 +145,23 @@ const StyledRoom = styled.div`
   }
 `;
 
-const Reading: React.FC<{ entityId: string; icon: string; color: string }> = ({ entityId, icon, color }) => {
+/** The rooms of one floor, as one card of rows. */
+export const StyledRoomList = styled.div`
+  ${card}
+  display: flex;
+  flex-direction: column;
+  padding: ${u(0.2)} 0;
+  overflow: hidden;
+`;
+
+const Reading: React.FC<{ entityId: string }> = ({ entityId }) => {
   const entity = useEntity(entityId);
   if (!entity || entity.state === 'unavailable' || entity.state === 'unknown') return null;
-  return (
-    <span>
-      <Icon icon={icon} className='reading-icon' />
-      <span style={{ color }}>{formatState(getHass(), entity)}</span>
-    </span>
-  );
+  return <span>{formatState(getHass(), entity)}</span>;
 };
 
-/** A room at a glance: its climate, and what is on, open or playing in it. */
-const RoomCard: React.FC<{ areaId: string; compact?: boolean; order?: string[] }> = ({ areaId, compact, order }) => {
+/** A room at a glance, as a row: its climate, what is on, open or playing in it, and its lights a tap away. */
+const RoomCard: React.FC<{ areaId: string; order?: string[] }> = ({ areaId, order }) => {
   const t = useT();
   const { editing: phoneEditing } = useUi();
   const { hidden, config: layout, updateConfig } = useLayoutContext();
@@ -147,73 +178,99 @@ const RoomCard: React.FC<{ areaId: string; compact?: boolean; order?: string[] }
     goTo('rooms');
     openRoom(areaId);
   };
+  const switchLights = () => {
+    const hass = getHass();
+    if (hass) void turn(roomLightIds(hass, areaId, hidden), summary.lights === 0);
+  };
   const reorder = (step: -1 | 1) => update(l => ({ ...l, rooms: { ...l.rooms, order: move(order ?? l.rooms.order, areaId, step) } }));
+  const readings = summary.temperature || summary.humidity;
   return (
     <StyledRoom
       role='button'
       tabIndex={0}
-      data-compact={compact}
       data-hidden={editing && roomHidden}
       data-lit={summary.lights > 0}
       onClick={open}
       onKeyDown={event => event.key === 'Enter' && open()}
     >
-      <div className='head'>
-        <span className='icon'>
-          <Icon icon={area.icon || 'mdi:texture-box'} />
-        </span>
+      <span className='icon'>
+        <Icon icon={area.icon || 'mdi:texture-box'} />
+      </span>
+      <span className='text'>
         <span className='name'>{area.name}</span>
-        {editing && !compact && (
-          <span className='edit' onClick={event => event.stopPropagation()}>
-            <button type='button' aria-label={t('move_up')} onClick={() => reorder(-1)}>
-              <Icon icon='mdi:chevron-up' />
-            </button>
-            <button type='button' aria-label={t('move_down')} onClick={() => reorder(1)}>
-              <Icon icon='mdi:chevron-down' />
-            </button>
+        {(readings || summary.lights > 0) && (
+          <span className='line'>
+            {summary.temperature && <Reading entityId={summary.temperature} />}
+            {summary.temperature && summary.humidity && <span>·</span>}
+            {summary.humidity && <Reading entityId={summary.humidity} />}
+            {readings && summary.lights > 0 && <span>·</span>}
+            {summary.lights > 0 && (
+              <span className='lit'>
+                <Icon icon='mdi:lightbulb-on' /> {summary.lights}
+              </span>
+            )}
+          </span>
+        )}
+      </span>
+      {editing ? (
+        <span className='edit' onClick={event => event.stopPropagation()}>
+          <button type='button' aria-label={t('move_up')} onClick={() => reorder(-1)}>
+            <Icon icon='mdi:chevron-up' />
+          </button>
+          <button type='button' aria-label={t('move_down')} onClick={() => reorder(1)}>
+            <Icon icon='mdi:chevron-down' />
+          </button>
+          <button
+            type='button'
+            aria-label={t(roomHidden ? 'unhide' : 'hide')}
+            onClick={() => update(l => ({ ...l, rooms: { ...l.rooms, hidden: toggleIn(l.rooms.hidden, areaId, !roomHidden) } }))}
+          >
+            <Icon icon={roomHidden ? 'mdi:eye-off' : 'mdi:eye'} />
+          </button>
+        </span>
+      ) : (
+        <>
+          <span className='signs'>
+            {summary.open > 0 && (
+              <span style={{ color: theme.colors.alert }} title={t('openings')}>
+                <Icon icon='mdi:window-open-variant' />
+                {summary.open > 1 && summary.open}
+              </span>
+            )}
+            {summary.playing > 0 && (
+              <span style={{ color: theme.colors.media }}>
+                <Icon icon='mdi:music' />
+              </span>
+            )}
+            {summary.climate > 0 && (
+              <span style={{ color: theme.colors.heat }}>
+                <Icon icon='mdi:fire' />
+              </span>
+            )}
+            {summary.motion && (
+              <span style={{ color: theme.colors.accent }}>
+                <Icon icon='mdi:motion-sensor' />
+              </span>
+            )}
+          </span>
+          {summary.hasLights ? (
             <button
               type='button'
-              aria-label={t(roomHidden ? 'unhide' : 'hide')}
-              onClick={() => update(l => ({ ...l, rooms: { ...l.rooms, hidden: toggleIn(l.rooms.hidden, areaId, !roomHidden) } }))}
+              className='light'
+              aria-pressed={summary.lights > 0}
+              aria-label={summary.lights ? t('all_off') : t('all_on')}
+              onClick={event => {
+                event.stopPropagation();
+                switchLights();
+              }}
             >
-              <Icon icon={roomHidden ? 'mdi:eye-off' : 'mdi:eye'} />
+              <Icon icon={summary.lights ? 'mdi:lightbulb-on' : 'mdi:lightbulb-outline'} />
             </button>
-          </span>
-        )}
-      </div>
-      {(summary.temperature || summary.humidity) && (
-        <div className='readings'>
-          {summary.temperature && <Reading entityId={summary.temperature} icon='mdi:thermometer' color={theme.text.primary} />}
-          {summary.humidity && <Reading entityId={summary.humidity} icon='mdi:water-percent' color={theme.text.secondary} />}
-        </div>
+          ) : (
+            <Icon className='chevron' icon='mdi:chevron-right' />
+          )}
+        </>
       )}
-      <div className='badges'>
-        {summary.lights > 0 && (
-          <span className='badge' style={{ '--badge': theme.colors.warm } as React.CSSProperties}>
-            <Icon icon='mdi:lightbulb-on' /> {summary.lights}
-          </span>
-        )}
-        {summary.open > 0 && (
-          <span className='badge' style={{ '--badge': theme.colors.alert } as React.CSSProperties}>
-            <Icon icon='mdi:window-open-variant' /> {summary.open}
-          </span>
-        )}
-        {summary.playing > 0 && (
-          <span className='badge' style={{ '--badge': theme.colors.media } as React.CSSProperties}>
-            <Icon icon='mdi:music' />
-          </span>
-        )}
-        {summary.climate > 0 && (
-          <span className='badge' style={{ '--badge': theme.colors.heat } as React.CSSProperties}>
-            <Icon icon='mdi:fire' />
-          </span>
-        )}
-        {summary.motion && (
-          <span className='badge' style={{ '--badge': theme.colors.accent } as React.CSSProperties}>
-            <Icon icon='mdi:motion-sensor' />
-          </span>
-        )}
-      </div>
     </StyledRoom>
   );
 };

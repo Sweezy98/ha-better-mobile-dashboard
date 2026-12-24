@@ -83,6 +83,8 @@ add(
   {
     friendly_name: 'Living room',
     bl_room_id: '01JMOCK',
+    // Better Lighting's own lights have no area: the room is where its lamps are.
+    entity_id: ['light.living_room_ceiling'],
     brightness: 170,
     supported_color_modes: ['color_temp'],
     bl_adaptive: false,
@@ -90,7 +92,7 @@ add(
     bl_held_by_hand: true,
     bl_off_at: new Date(now.getTime() + 8 * 60_000).toISOString(),
   },
-  { area: 'living_room', device: 'bl_living', platform: 'better_lighting' }
+  { device: 'bl_living', platform: 'better_lighting' }
 );
 add(
   'select.living_room_scene',
