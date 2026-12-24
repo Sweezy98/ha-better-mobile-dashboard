@@ -3,6 +3,7 @@ import styled, { keyframes } from 'styled-components';
 import { u } from '../../theme/theme';
 import { glass } from '../../theme/glass';
 import { pushBack } from '../../lib/back';
+import { useInPreview } from '../../layout/LayoutProvider';
 
 const rise = keyframes`
   from { transform: translateY(100%); }
@@ -48,14 +49,34 @@ const StyledDialog = styled.dialog`
     outline: none;
   }
 
-  /* Wide enough to float: a card in the middle, not a drawer. */
+  /* Wide enough to float: a card in the middle, not a drawer -- but never
+     in the editor's phone, which is a phone whatever the editor's width. */
   @media (min-width: 700px) {
-    inset: 0;
-    margin: auto;
-    border-radius: ${u(2)};
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    max-height: min(${u(64)}, calc(100dvh - ${u(6)}));
+    &:not([data-preview]) {
+      inset: 0;
+      margin: auto;
+      border-radius: ${u(2)};
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      max-height: min(${u(64)}, calc(100dvh - ${u(6)}));
+    }
   }
+
+  /* In the editor's phone: not in the top layer (showModal puts it over
+     the whole editor), but held by the phone -- whose transform makes it
+     the box a fixed element is placed in. */
+  &[data-preview] {
+    z-index: 20;
+    max-height: calc(100% - ${u(4)});
+  }
+`;
+
+/** The dim behind a sheet in the editor's phone, where there is no ::backdrop. */
+const StyledPreviewBackdrop = styled.div`
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: ${({ theme }) => theme.backdrop};
+  animation: ${fade} 0.3s ease-out;
 `;
 
 const StyledGrip = styled.div`
@@ -137,6 +158,8 @@ const Sheet: React.FC<SheetProps> = props => (props.open ? <OpenSheet {...props}
 
 const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, children, onColor }) => {
   const ref = useRef<HTMLDialogElement>(null);
+  const preview = useInPreview();
+  const previewRef = useRef(preview);
   const [drag, setDrag] = useState(0);
   const dragStart = useRef<number | null>(null);
   const close = useRef(onClose);
@@ -147,7 +170,10 @@ const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, ch
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      if (previewRef.current) dialog.show();
+      else dialog.showModal();
+    }
     // Focus on the sheet itself, not on its first button, which showModal()
     // picks: a ring round "Media" as the More list opens reads as a choice
     // already made. (React's autoFocus calls focus() before showModal(), which
@@ -178,42 +204,47 @@ const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, ch
   const dragHandlers = { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp };
 
   return (
-    <StyledDialog
-      ref={ref}
-      tabIndex={-1}
-      data-on={onColor ? 'true' : undefined}
-      style={{
-        transform: drag ? `translateY(${drag}px)` : undefined,
-        transition: drag ? 'none' : 'transform 0.2s ease',
-        ...(onColor
-          ? ({
-              '--own-sheen': `radial-gradient(circle at 0 0, color-mix(in srgb, ${onColor} 22%, transparent), transparent 360px)`,
-            } as React.CSSProperties)
-          : {}),
-      }}
-      onCancel={event => {
-        event.preventDefault();
-        close.current();
-      }}
-      onClick={event => {
-        // A tap on the backdrop lands on the dialog itself.
-        if (event.target === event.currentTarget) {
-          const box = event.currentTarget.getBoundingClientRect();
-          const inside = event.clientY >= box.top && event.clientY <= box.bottom && event.clientX >= box.left && event.clientX <= box.right;
-          if (!inside) close.current();
-        }
-      }}
-    >
-      <StyledGrip {...dragHandlers} />
-      {(title || leading || trailing) && (
-        <StyledHead {...dragHandlers}>
-          {leading}
-          <h2>{title}</h2>
-          {trailing && <span onPointerDown={event => event.stopPropagation()}>{trailing}</span>}
-        </StyledHead>
-      )}
-      <StyledBody>{children}</StyledBody>
-    </StyledDialog>
+    <>
+      {preview && <StyledPreviewBackdrop onClick={() => close.current()} />}
+      <StyledDialog
+        ref={ref}
+        tabIndex={-1}
+        data-preview={preview ? '' : undefined}
+        data-on={onColor ? 'true' : undefined}
+        style={{
+          transform: drag ? `translateY(${drag}px)` : undefined,
+          transition: drag ? 'none' : 'transform 0.2s ease',
+          ...(onColor
+            ? ({
+                '--own-sheen': `radial-gradient(circle at 0 0, color-mix(in srgb, ${onColor} 22%, transparent), transparent 360px)`,
+              } as React.CSSProperties)
+            : {}),
+        }}
+        onCancel={event => {
+          event.preventDefault();
+          close.current();
+        }}
+        onClick={event => {
+          // A tap on the backdrop lands on the dialog itself.
+          if (event.target === event.currentTarget) {
+            const box = event.currentTarget.getBoundingClientRect();
+            const inside =
+              event.clientY >= box.top && event.clientY <= box.bottom && event.clientX >= box.left && event.clientX <= box.right;
+            if (!inside) close.current();
+          }
+        }}
+      >
+        <StyledGrip {...dragHandlers} />
+        {(title || leading || trailing) && (
+          <StyledHead {...dragHandlers}>
+            {leading}
+            <h2>{title}</h2>
+            {trailing && <span onPointerDown={event => event.stopPropagation()}>{trailing}</span>}
+          </StyledHead>
+        )}
+        <StyledBody>{children}</StyledBody>
+      </StyledDialog>
+    </>
   );
 };
 

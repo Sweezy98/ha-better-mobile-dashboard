@@ -171,6 +171,11 @@ export const PreviewProvider: React.FC<{
   return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;
 };
 
+/** Inside the editor's phone: its sheets stay in the phone, not over the editor. Safe outside a provider. */
+export function useInPreview(): boolean {
+  return useContext(LayoutContext)?.preview ?? false;
+}
+
 export function useLayoutContext(): LayoutContextValue {
   const context = useContext(LayoutContext);
   if (!context) throw new Error('useLayoutContext outside LayoutProvider');
