@@ -14,8 +14,7 @@ import { controlledIds, roomLightsIn } from '../lib/controlled';
 import { climateRank, isDeviceSetting } from '../lib/deviceSettings';
 import { SensorGlance } from '../components/cards/GlanceCards';
 import Icon from '../components/base/Icon';
-import Reading from '../components/cards/Reading';
-import { StyledCard, StyledEmpty, StyledPill, StyledSection, StyledSectionHead } from '../components/base/ui';
+import { StyledEmpty, StyledPill, StyledSection, StyledSectionHead } from '../components/base/ui';
 import { useHassSelector } from '../ha/store';
 import { useIdList } from '../hooks/useIdList';
 import type { Hass } from '../ha/types';
@@ -34,13 +33,6 @@ const StyledGrid = styled.div`
   gap: ${u(0.9)};
 `;
 
-const StyledReadings = styled(StyledCard)`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(${u(13)}, 1fr));
-  gap: ${u(0.2)} ${u(1)};
-  padding: ${u(0.6)} ${u(1.2)};
-`;
-
 /**
  * Whether a room's page would show anything: a Better Lighting room, an
  * appliance, or a device of its own once what those steer is left out --
@@ -48,14 +40,22 @@ const StyledReadings = styled(StyledCard)`
  */
 function roomShows(hass: Hass, areaId: string, hidden: ReadonlySet<string>, settings: boolean): boolean {
   if (roomLightsIn(areaId, hass.states, hass).some(id => !hidden.has(id))) return true;
+  if (roomClimate(hass, areaId).some(id => !hidden.has(id))) return true;
   const inArea = areaIndex(hass).get(areaId) ?? [];
   if (inArea.some(id => hass.entities[id]?.platform === HOMECONNECT_WS && !hidden.has(id))) return true;
   const groups = areaEntities(areaId, hass, hass.states, hidden, inArea);
   const controlled = controlledIds(hass.states, hass);
-  return GROUPS.some(group => (groups.get(group) ?? []).some(id => roomOwns(hass, id, controlled, settings)));
+  return ROOM_GROUPS.some(group => (groups.get(group) ?? []).some(id => roomOwns(hass, id, controlled, settings)));
 }
 
 const CLIMATE_CLASSES = new Set(['temperature', 'humidity']);
+
+/**
+ * What a room's page shows: what is switched there. Not its media players
+ * (the media page's), scenes and scripts (Better Lighting's scenes, the home
+ * page's quick actions), nor its readings beyond the climate graphs above.
+ */
+const ROOM_GROUPS = GROUPS.filter(group => group !== 'media' && group !== 'scenes' && group !== 'sensors');
 
 /** The room's temperature and humidity, side by side, each with its last day as a graph. */
 const StyledClimate = styled.div`
@@ -174,7 +174,7 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
       climate.includes(id) ||
       (CLIMATE_CLASSES.has(hass.states[id]?.attributes.device_class as string) && climateRank(id, hass, hass.states) >= 2);
     const own = (id: string) => roomOwns(hass, id, controlled, settings) && !sideReading(id);
-    return GROUPS.flatMap(group => (groups.get(group) ?? []).filter(own).map(id => `${group}:${id}`));
+    return ROOM_GROUPS.flatMap(group => (groups.get(group) ?? []).filter(own).map(id => `${group}:${id}`));
   });
   const appliances = useAppliances();
   const roomAppliances = useIdList(hass => appliances.filter(id => areaIdOf(id, hass) === areaId));
@@ -207,7 +207,7 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
       {roomLights.map(id => (
         <BetterLightingCard key={id} entityId={id} name={area?.name} />
       ))}
-      {GROUPS.filter(group => byGroup.has(group)).map(group => (
+      {ROOM_GROUPS.filter(group => byGroup.has(group)).map(group => (
         <StyledSection key={group}>
           <StyledSectionHead>
             <Icon icon={GROUP_ICONS[group]} />
@@ -218,19 +218,11 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
               </StyledPill>
             )}
           </StyledSectionHead>
-          {group === 'sensors' ? (
-            <StyledReadings>
-              {(byGroup.get(group) ?? []).map(id => (
-                <Reading key={id} entityId={id} />
-              ))}
-            </StyledReadings>
-          ) : (
-            <StyledGrid>
-              {(byGroup.get(group) ?? []).map(id =>
-                group === 'covers' ? <CoverTile key={id} entityId={id} /> : <Tile key={id} entityId={id} />
-              )}
-            </StyledGrid>
-          )}
+          <StyledGrid>
+            {(byGroup.get(group) ?? []).map(id =>
+              group === 'covers' ? <CoverTile key={id} entityId={id} /> : <Tile key={id} entityId={id} />
+            )}
+          </StyledGrid>
         </StyledSection>
       ))}
       {roomAppliances.length > 0 && (

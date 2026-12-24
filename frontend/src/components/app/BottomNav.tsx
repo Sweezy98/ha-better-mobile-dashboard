@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import styled from 'styled-components';
-import { u } from '../../theme/theme';
+import { u, safeArea } from '../../theme/theme';
 import { glass } from '../../theme/glass';
 import Icon from '../base/Icon';
 import { useConfig } from '../../layout/LayoutProvider';
@@ -35,8 +35,8 @@ export const StyledDock = styled.div`
   right: 0;
   bottom: 0;
   z-index: 10;
-  padding: ${u(1.8)} max(${u(1)}, env(safe-area-inset-left)) max(${u(1.4)}, calc(env(safe-area-inset-bottom) + ${u(0.5)}))
-    max(${u(1)}, env(safe-area-inset-right));
+  padding: ${u(1.8)} max(${u(1)}, ${safeArea('left')}) max(${u(1.4)}, calc(${safeArea('bottom')} + ${u(0.5)}))
+    max(${u(1)}, ${safeArea('right')});
   background: linear-gradient(to bottom, rgba(14, 14, 16, 0), rgba(14, 14, 16, 0.88) ${u(1.8)}, rgba(14, 14, 16, 0.97));
   /* Swipes that start here are the system's or nobody's: never a scroll of
      the page, never a tap on what is behind. */
@@ -51,7 +51,7 @@ export const StyledDock = styled.div`
 const INSET = 0.5;
 
 const StyledNav = styled.nav`
-  max-width: ${u(34)};
+  max-width: ${u(38)};
   margin: 0 auto;
   padding: ${u(INSET)};
   border-radius: 999px;
@@ -145,8 +145,8 @@ const StyledItem = styled.button`
   }
 `;
 
-/** Places in the bar: four pages and More, when there are more than five. */
-export const BAR_PLACES = 5;
+/** Places in the bar, icons only: five pages and More, when there are more than six. */
+export const BAR_PLACES = 6;
 
 /**
  * The pages in the bar, and those behind More. A page opened from More
@@ -163,7 +163,7 @@ export function barPages(pages: PageId[], current: PageId): { bar: PageId[]; mor
 
 /**
  * The pages, along the bottom where a thumb reaches them: an icon each, the open one lit with a highlight that slides to it. With more
- * than five, four and More.
+ * than six, five and More.
  */
 const BottomNav: React.FC<{ pages: PageId[] }> = ({ pages }) => {
   const t = useT();

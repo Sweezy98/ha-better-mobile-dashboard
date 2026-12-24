@@ -15,6 +15,10 @@ export const glass = (base: string, blur = 0) => css`
   background-image: var(--own-sheen);
   ${blur ? `backdrop-filter: blur(${blur}px) saturate(140%); -webkit-backdrop-filter: blur(${blur}px) saturate(140%);` : ''}
   border: 1px solid rgba(255, 255, 255, 0.08);
+  /* The fill and its sheen stop inside the edge: painted under it, the
+     sheen washed the hairline out on the left, where it is brightest, and
+     the card looked cut off there. */
+  background-clip: padding-box;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
     0 4px 16px rgba(0, 0, 0, 0.28);

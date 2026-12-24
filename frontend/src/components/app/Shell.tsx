@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import styled from 'styled-components';
-import { u } from '../../theme/theme';
+import { u, safeArea } from '../../theme/theme';
 import backgroundUrl from '../../assets/background.jpg';
 import BottomNav, { StyledDock } from './BottomNav';
 import EditBar from './EditBar';
@@ -68,14 +68,14 @@ const Background: React.FC = () => {
 };
 
 const StyledScroll = styled.main`
-  --page-pad: max(${u(1.4)}, env(safe-area-inset-left));
+  --page-pad: max(${u(1.4)}, ${safeArea('left')});
   position: absolute;
   inset: 0;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
-  padding: max(${u(1)}, env(safe-area-inset-top)) var(--page-pad) calc(${u(10.5)} + env(safe-area-inset-bottom));
+  padding: max(${u(1)}, ${safeArea('top')}) var(--page-pad) calc(${u(10.5)} + ${safeArea('bottom')});
   scrollbar-width: none;
 
   &::-webkit-scrollbar {

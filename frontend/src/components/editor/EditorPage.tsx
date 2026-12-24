@@ -1,3 +1,4 @@
+import { safeArea } from '../../theme/theme';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import Icon from '../base/Icon';
@@ -74,7 +75,7 @@ const SCREEN_ICONS: Record<Screen, string> = {
 const StyledEditor = styled.div`
   position: absolute;
   inset: 0;
-  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: 0 ${safeArea('right')} ${safeArea('bottom')} ${safeArea('left')};
   display: flex;
   flex-direction: column;
   background: var(--primary-background-color, #111);
@@ -90,7 +91,7 @@ const StyledToolbar = styled.header`
   gap: 8px;
   box-sizing: content-box;
   height: 56px;
-  padding: env(safe-area-inset-top) 12px 0;
+  padding: ${safeArea('top')} 12px 0;
   background: var(--app-header-background-color, #1c1c1c);
   border-bottom: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
 
@@ -280,7 +281,7 @@ const StyledPreview = styled.aside`
 
   [data-narrow='true'] > & {
     position: fixed;
-    inset: calc(56px + env(safe-area-inset-top)) 0 0 0;
+    inset: calc(56px + ${safeArea('top')}) 0 0 0;
     z-index: 5;
     border: none;
     background: rgba(0, 0, 0, 0.85);

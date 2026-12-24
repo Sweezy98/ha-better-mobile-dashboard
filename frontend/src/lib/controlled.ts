@@ -15,11 +15,21 @@ export const BETTER_LIGHTING = 'better_lighting';
 
 type States = Record<string, HassEntity>;
 
+/**
+ * A light group's own members: Home Assistant's groups list them as
+ * `entity_id`, Zigbee2MQTT's (and other integrations' native groups) as
+ * `group_entities`.
+ */
+function directMembers(entityId: string, states: States): unknown[] {
+  const attributes = states[entityId]?.attributes;
+  if (!attributes) return [];
+  const members = [attributes.entity_id, attributes.group_entities].filter(Array.isArray) as unknown[][];
+  return members.flat();
+}
+
 /** A light group's members, and theirs in turn: a Zigbee group inside a Better Lighting room counts by its lamps too. */
 export function lightMembers(entityId: string, states: States, seen = new Set<string>()): Set<string> {
-  const members = states[entityId]?.attributes.entity_id;
-  if (!Array.isArray(members)) return seen;
-  for (const member of members) {
+  for (const member of directMembers(entityId, states)) {
     if (typeof member !== 'string' || seen.has(member)) continue;
     seen.add(member);
     lightMembers(member, states, seen);
@@ -65,6 +75,7 @@ export function roomLightsIn(areaId: string | null, states: States, registries: 
 /**
  * Every entity a room leaves out because something else shows it already:
  * the lamps of Better Lighting rooms (and light groups made only of them),
+ * the bulbs of any light group (the group is the light),
  * the rest of Better Lighting's and Adaptive Cover Pro's own entities, and
  * Better Lighting's room lights themselves, which come as cards.
  */
@@ -79,10 +90,15 @@ export function controlledIds(states: States, registries: Registries): Set<strin
     for (const member of lightMembers(id, states)) hidden.add(member);
   }
   // A group light whose lamps all belong to Better Lighting rooms.
-  for (const id of Object.keys(states)) {
-    if (!id.startsWith('light.') || hidden.has(id)) continue;
+  const groups = Object.keys(states).filter(id => id.startsWith('light.') && directMembers(id, states).length > 0);
+  for (const id of groups) {
+    if (hidden.has(id)) continue;
     const members = lightMembers(id, states);
     if (members.size && [...members].every(member => hidden.has(member))) hidden.add(id);
+  }
+  // A bulb in a group is the group's: the group is the light to switch.
+  for (const id of groups) {
+    for (const member of lightMembers(id, states)) hidden.add(member);
   }
   for (const [id, entry] of Object.entries(registries.entities)) {
     if (entry.platform === BETTER_LIGHTING || entry.platform === ADAPTIVE_COVER_PRO) hidden.add(id);

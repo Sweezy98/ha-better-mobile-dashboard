@@ -86,6 +86,9 @@ const en = {
   never: 'never',
   open_door: 'Open',
   tap_again: 'Tap again',
+  reset_to_default: 'Default',
+  hide_for_everyone: 'Hide for everyone',
+  share: 'Share',
   rooms_show_settings: "Show devices' settings",
   rooms_show_settings_hint:
     'Reporting intervals, sampling modes, LEDs, identify buttons: off, a room shows only what its devices are for. Zigbee2MQTT does not mark these as settings in Home Assistant.',
@@ -372,7 +375,7 @@ const en = {
   music_queue: 'Queue',
   music_library: 'Library',
   editor_pages: 'Pages in the bar',
-  editor_pages_hint: 'Every page switched on has a place in the bottom bar, in this order.',
+  editor_pages_hint: 'The pages switched on, in this order: up to six in the bottom bar; with more, the first five and More.',
   editor_status: 'Status badges',
   editor_status_hint:
     'Before the chips: a mode while it is on (away, guests, Zigbee joining), a door while it is open, or a date while it is near, such as the next bin collection.',
@@ -483,6 +486,19 @@ const en = {
   appliance_level_full: 'Full',
   appliance_level_low: 'Low',
   appliance_level_empty: 'Empty',
+  music_party: 'Party',
+  music_party_needs_token: "Needs a Music Assistant admin token in the integration's options",
+  music_party_no_plugin: "Music Assistant's Party plugin is not set up",
+  music_party_failed: 'Music Assistant refused the change',
+  music_party_on_display: 'On {name}',
+  music_party_shown: 'Showing the Party dashboard',
+  music_party_show: 'Show the Party dashboard',
+  music_party_scan: 'Scan to add your songs',
+  music_party_scan_hint: "Point your phone's camera at the code: no app, no account.",
+  music_party_mode: 'Party mode',
+  music_party_switching: 'Switching…',
+  music_party_on: 'Guests can join',
+  music_party_karaoke: 'Karaoke',
 };
 
 type Key = keyof typeof en;
@@ -568,6 +584,9 @@ const de: Record<Key, string> = {
   never: 'nie',
   open_door: 'Öffnen',
   tap_again: 'Nochmal tippen',
+  reset_to_default: 'Standard',
+  hide_for_everyone: 'Für alle ausblenden',
+  share: 'Teilen',
   rooms_show_settings: 'Geräte-Einstellungen zeigen',
   rooms_show_settings_hint:
     'Meldeintervalle, Abtastmodi, LEDs, Identifizieren-Knöpfe: aus, zeigt ein Raum nur, wofür seine Geräte da sind. Zigbee2MQTT kennzeichnet diese in Home Assistant nicht als Einstellungen.',
@@ -854,7 +873,8 @@ const de: Record<Key, string> = {
   music_queue: 'Warteschlange',
   music_library: 'Mediathek',
   editor_pages: 'Seiten in der Leiste',
-  editor_pages_hint: 'Jede eingeschaltete Seite hat einen Platz in der unteren Leiste, in dieser Reihenfolge.',
+  editor_pages_hint:
+    'Die eingeschalteten Seiten, in dieser Reihenfolge: bis zu sechs in der unteren Leiste; bei mehr die ersten fünf und Mehr.',
   editor_status: 'Status-Badges',
   editor_status_hint:
     'Vor den Chips: ein Modus, solange er an ist (Abwesend, Gäste, Zigbee-Kopplung), eine Tür, solange sie offen ist, oder ein Termin, solange er nahe ist, etwa die nächste Müllabfuhr.',
@@ -967,6 +987,19 @@ const de: Record<Key, string> = {
   appliance_level_full: 'Voll',
   appliance_level_low: 'Fast leer',
   appliance_level_empty: 'Leer',
+  music_party: 'Party',
+  music_party_needs_token: 'Braucht ein Admin-Token von Music Assistant in den Optionen der Integration',
+  music_party_no_plugin: 'Das Party-Plugin von Music Assistant ist nicht eingerichtet',
+  music_party_failed: 'Music Assistant hat die Änderung abgelehnt',
+  music_party_on_display: 'Auf {name}',
+  music_party_shown: 'Zeigt das Party-Dashboard',
+  music_party_show: 'Party-Dashboard zeigen',
+  music_party_scan: 'Scannen und eigene Songs hinzufügen',
+  music_party_scan_hint: 'Die Handykamera auf den Code richten: keine App, kein Konto.',
+  music_party_mode: 'Partymodus',
+  music_party_switching: 'Wird umgeschaltet…',
+  music_party_on: 'Gäste können beitreten',
+  music_party_karaoke: 'Karaoke',
 };
 
 export type TranslationKey = Key;

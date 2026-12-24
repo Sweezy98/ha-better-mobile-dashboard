@@ -363,7 +363,7 @@ const EntitySheet: React.FC<{ entityId: string; onClose: () => void }> = ({ enti
   const t = useT();
   const language = useLanguage();
   const now = useNow();
-  const { personal, updatePersonal, updateConfig, hidden } = useLayoutContext();
+  const { personal, updatePersonal, setHidden, hidden } = useLayoutContext();
   const prefixes = useHassSelector(hass => namePrefixes(entityId, hass).join('\u0000'), '');
   const area = prefixes.split('\u0000')[0];
   const domain = domainOf(entityId);
@@ -430,13 +430,17 @@ const EntitySheet: React.FC<{ entityId: string; onClose: () => void }> = ({ enti
             {quick ? t('quick_action_remove') : t('quick_action_add')}
           </StyledPill>
         )}
-        {updateConfig && (
+        {/* An admin's: off the dashboard for everyone -- a switch nobody uses, a player not in use. */}
+        {setHidden && (
           <StyledPill
             type='button'
-            onClick={() => updateConfig(c => ({ ...c, hidden_entities: toggleIn(c.hidden_entities, entityId, !isHidden) }))}
+            onClick={() => {
+              setHidden(entityId, !isHidden);
+              if (!isHidden) onClose();
+            }}
           >
             <Icon className='icon' icon={isHidden ? 'mdi:eye' : 'mdi:eye-off-outline'} />
-            {isHidden ? t('unhide') : t('hide')}
+            {isHidden ? t('unhide') : t('hide_for_everyone')}
           </StyledPill>
         )}
         <StyledPill

@@ -21,6 +21,12 @@ export interface LayoutContextValue {
   updatePersonal: (change: (personal: Personal) => Personal) => void;
   resetPersonal: () => Promise<void>;
   hidden: ReadonlySet<string>;
+  /**
+   * Leave an entity off the dashboard for everyone, or bring it back: an
+   * admin's, from its details on the phone (saved at once) or in the
+   * editor's phone (a change of the draft). Null for other users.
+   */
+  setHidden: ((entityId: string, hide: boolean) => void) | null;
   /** Drawn in the editor, beside the form: nothing here is saved by itself. */
   preview: boolean;
 }
@@ -122,6 +128,24 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const hidden = useMemo(() => new Set(config.hidden_entities), [config.hidden_entities]);
 
+  // The house's config is the editor's; this one change of it is an admin's
+  // to make where the entity is, and goes to every phone at once.
+  const setHidden = useMemo(
+    () =>
+      isAdmin
+        ? (entityId: string, hide: boolean) => {
+            const hass = getHass();
+            if (!hass) return;
+            const list = config.hidden_entities.filter(id => id !== entityId);
+            void hass.callWS({
+              type: 'better_mobile_dashboard/save_config',
+              config: { ...config, hidden_entities: hide ? [...list, entityId] : list },
+            });
+          }
+        : null,
+    [isAdmin, config]
+  );
+
   const value = useMemo<LayoutContextValue>(
     () => ({
       view,
@@ -133,9 +157,10 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       updatePersonal,
       resetPersonal,
       hidden,
+      setHidden,
       preview: false,
     }),
-    [view, error, config, personal, isAdmin, updatePersonal, resetPersonal, hidden]
+    [view, error, config, personal, isAdmin, updatePersonal, resetPersonal, hidden, setHidden]
   );
   return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;
 };
@@ -164,6 +189,13 @@ export const PreviewProvider: React.FC<{
       updatePersonal: edit => setOwnPersonal(current => edit(current)),
       resetPersonal: async () => setOwnPersonal(personal),
       hidden,
+      setHidden: (entityId: string, hide: boolean) =>
+        onConfig({
+          ...config,
+          hidden_entities: hide
+            ? [...config.hidden_entities.filter(id => id !== entityId), entityId]
+            : config.hidden_entities.filter(id => id !== entityId),
+        }),
       preview: true,
     }),
     [config, ownPersonal, onConfig, personal, hidden]

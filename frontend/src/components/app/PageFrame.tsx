@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import { u } from '../../theme/theme';
+import { u, safeArea } from '../../theme/theme';
 import { glass, pressable } from '../../theme/glass';
 import Icon from '../base/Icon';
 import { useT } from '../../lib/i18n';
@@ -11,7 +11,7 @@ const StyledHeader = styled.header`
   /* Fixed at the top while the page scrolls under it: drawn from the very
      top of the screen, under Android's status bar, out to the page's edges,
      and fading into the page at its foot. */
-  --top: max(${u(1)}, env(safe-area-inset-top));
+  --top: max(${u(1)}, ${safeArea('top')});
   position: sticky;
   top: calc(var(--top) * -1);
   z-index: 5;

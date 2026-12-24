@@ -74,9 +74,33 @@ function useEnergyPrefs(): EnergyPrefs | null {
 }
 
 /**
+ * How much a meter counted since midnight from its own history: its reading
+ * now less its reading when the day began. For when statistics have
+ * nothing for today yet -- they are compiled each hour, so in the first
+ * hour of a day, and on a meter that reports seldom, there are none. A
+ * reading lower than the day's first is a meter that was reset: unknown.
+ */
+async function todayFromHistory(id: string, midnight: Date): Promise<number | null> {
+  const result = await callWS<Record<string, { s: string }[]>>({
+    type: 'history/history_during_period',
+    start_time: midnight.toISOString(),
+    entity_ids: [id],
+    minimal_response: true,
+    no_attributes: true,
+    include_start_time_state: true,
+    significant_changes_only: false,
+  });
+  const readings = (result[id] ?? []).map(entry => Number(entry.s)).filter(Number.isFinite);
+  if (readings.length < 1) return null;
+  const change = readings[readings.length - 1] - readings[0];
+  return change >= 0 ? change : null;
+}
+
+/**
  * How much a meter counted today, from Home Assistant's long-term
- * statistics -- the same numbers its energy dashboard adds up. Asked again
- * every few minutes while the page is open.
+ * statistics -- the same numbers its energy dashboard adds up -- or, before
+ * the day has statistics, from the meter's history. Asked again every few
+ * minutes while the page is open.
  */
 function useToday(ids: string[]): Record<string, number> {
   const ready = useHassReady();
@@ -94,7 +118,12 @@ function useToday(ids: string[]): Record<string, number> {
           types: ['change'],
           fixed_period: { calendar: { period: 'day' } },
         })
-          .then(result => [id, result.change ?? null] as const)
+          .then(async result => {
+            if (typeof result.change === 'number') return [id, result.change] as const;
+            const midnight = new Date(now);
+            midnight.setHours(0, 0, 0, 0);
+            return [id, await todayFromHistory(id, midnight).catch(() => null)] as const;
+          })
           .catch(() => [id, null] as const)
       )
     ).then(results => {

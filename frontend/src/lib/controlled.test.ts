@@ -12,13 +12,19 @@ const states: Record<string, HassEntity> = {
     bl_room_id: 'r1',
     entity_id: ['light.lampe_wohnzimmer', 'light.tv_decke', 'light.tv_podest'],
   }),
-  'light.lampe_wohnzimmer': state('light.lampe_wohnzimmer', { entity_id: ['light.lampe_1', 'light.lampe_2'] }),
+  // As Zigbee2MQTT lists a group's bulbs.
+  'light.lampe_wohnzimmer': state('light.lampe_wohnzimmer', { group_entities: ['light.lampe_1', 'light.lampe_2'] }),
   'light.lampe_1': state('light.lampe_1'),
   'light.lampe_2': state('light.lampe_2'),
   'light.tv_decke': state('light.tv_decke'),
   'light.tv_podest': state('light.tv_podest'),
   'light.tv_wall': state('light.tv_wall', { entity_id: ['light.tv_decke', 'light.tv_podest'] }),
   'light.stehlampe': state('light.stehlampe'),
+  // A Zigbee2MQTT group, listing its bulbs as group_entities, that no
+  // Better Lighting room steers.
+  'light.esstisch': state('light.esstisch', { group_entities: ['light.esstisch_1', 'light.esstisch_2'] }),
+  'light.esstisch_1': state('light.esstisch_1'),
+  'light.esstisch_2': state('light.esstisch_2'),
   'cover.rolladen': state('cover.rolladen'),
   'cover.rolladen_managed': state('cover.rolladen_managed'),
   'button.acp_reset': state('button.acp_reset'),
@@ -37,6 +43,9 @@ const registries = {
     'light.tv_podest': entry('light.tv_podest', 'mqtt'),
     'light.tv_wall': entry('light.tv_wall', 'mqtt'),
     'light.stehlampe': entry('light.stehlampe', 'mqtt'),
+    'light.esstisch': entry('light.esstisch', 'mqtt'),
+    'light.esstisch_1': entry('light.esstisch_1', 'mqtt'),
+    'light.esstisch_2': entry('light.esstisch_2', 'mqtt'),
     'cover.rolladen': entry('cover.rolladen', 'mqtt'),
     'cover.rolladen_managed': entry('cover.rolladen_managed', 'adaptive_cover_pro'),
     'button.acp_reset': entry('button.acp_reset', 'adaptive_cover_pro'),
@@ -75,5 +84,12 @@ describe('controlled', () => {
     const hidden = controlledIds(states, registries);
     expect(hidden.has('light.stehlampe')).toBe(false);
     expect(hidden.has('cover.rolladen')).toBe(false);
+  });
+
+  it("shows a Zigbee group no room steers in its bulbs' place", () => {
+    const hidden = controlledIds(states, registries);
+    expect(hidden.has('light.esstisch')).toBe(false);
+    expect(hidden.has('light.esstisch_1')).toBe(true);
+    expect(hidden.has('light.esstisch_2')).toBe(true);
   });
 });

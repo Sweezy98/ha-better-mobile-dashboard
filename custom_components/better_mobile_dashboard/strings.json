@@ -9,5 +9,19 @@
     "abort": {
       "single_instance_allowed": "Better Mobile Dashboard is already set up."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Better Mobile Dashboard",
+        "description": "Everything else is set up on the dashboard and in its editor. This is for Music Assistant's party mode: switching it from a phone needs a token of a Music Assistant administrator, because Home Assistant's own connection to Music Assistant may not change its settings. Create one in Music Assistant under your profile, then Long-lived access tokens. It is kept in Home Assistant and never sent to a phone. Left empty, Better Wall Dashboard's token is used if it has one.",
+        "data": {
+          "music_assistant_token": "Music Assistant administrator token"
+        },
+        "data_description": {
+          "music_assistant_token": "Leave empty to use Better Wall Dashboard's, or to switch party mode only in Music Assistant itself."
+        }
+      }
+    }
   }
 }

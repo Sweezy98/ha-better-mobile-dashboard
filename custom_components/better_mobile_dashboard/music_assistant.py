@@ -6,6 +6,11 @@ Music Assistant's own API, which has them, is not reachable with Home
 Assistant's login from a browser -- but Home Assistant's integration holds a
 connected client, and asks for us. (Better Wall Dashboard's design, kept.)
 
+Party mode -- guests joining from their phones, karaoke -- is the Party
+plugin's settings, which only a Music Assistant administrator may change:
+switched on a connection of our own, with an administrator's token from
+the options (or Better Wall Dashboard's, where this has none).
+
 Pictures Music Assistant names by its own address (`http://<ip>:8095/...`)
 cannot be loaded by a dashboard served over HTTPS or from outside the house:
 the phone asks for signed links to a proxy here instead.
@@ -13,6 +18,7 @@ the phone asks for signed links to a proxy here instead.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from typing import Any, Final
 from urllib.parse import quote
@@ -28,9 +34,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DOMAIN
+from .const import CONF_MA_TOKEN, DOMAIN, WALL_DOMAIN
 
 MUSIC_ASSISTANT: Final = "music_assistant"
+PARTY_DOMAIN: Final = "party"
+PARTY_GUEST_ACCESS: Final = "enable_guest_access"
+PARTY_KARAOKE: Final = "karaoke_mode"
 VIEWS_KEY: Final = f"{DOMAIN}_music_views"
 IMAGE_URL: Final = f"/api/{DOMAIN}/image"
 # A cover, at most: a page of a library asks for a few dozen.
@@ -54,6 +63,8 @@ def async_register(hass: HomeAssistant) -> None:
         websocket_players,
         websocket_queue,
         websocket_command,
+        websocket_party,
+        websocket_set_party,
     ):
         websocket_api.async_register_command(hass, handler)
     if VIEWS_KEY not in hass.data:
@@ -82,6 +93,155 @@ def _client(hass: HomeAssistant, entity_id: str) -> Any | None:
     """
     entry = _entry(hass, entity_id)
     return getattr(getattr(entry, "runtime_data", None), "mass", None)
+
+
+async def _party_instance(mass: Any) -> str | None:
+    """The Party plugin's instance, where it is set up and enabled."""
+    try:
+        configs = await mass.send_command(
+            "config/providers", provider_domain=PARTY_DOMAIN
+        )
+    except Exception:  # any refusal means no party, not an error
+        return None
+    for config in configs or []:
+        if isinstance(config, dict) and config.get("enabled", True):
+            return config.get("instance_id")
+    return None
+
+
+NO_PARTY: Final = {"available": False, "enabled": False, "url": None, "karaoke": None}
+
+
+async def party_state(mass: Any | None) -> dict[str, Any]:
+    """Whether a party can be had, whether guests can join, their link, and karaoke.
+
+    Music Assistant answers no link while guest access is off, so the link
+    is the answer to both. Karaoke is in the plugin's own settings for its
+    guests' page; None where it does not say.
+    """
+    if mass is None or not await _party_instance(mass):
+        return dict(NO_PARTY)
+    try:
+        url = await mass.send_command("party/url")
+    except Exception:  # the plugin still loading, say
+        url = None
+    try:
+        config = await mass.send_command("party/config")
+    except Exception:  # an older plugin
+        config = None
+    karaoke = config.get("karaoke_mode") if isinstance(config, dict) else None
+    return {
+        "available": True,
+        "enabled": isinstance(url, str) and bool(url),
+        "url": url if isinstance(url, str) and url else None,
+        "karaoke": karaoke if isinstance(karaoke, bool) else None,
+    }
+
+
+def admin_token(hass: HomeAssistant) -> str:
+    """A Music Assistant administrator's token: ours, else Better Wall Dashboard's."""
+    for domain in (DOMAIN, WALL_DOMAIN):
+        for entry in hass.config_entries.async_loaded_entries(domain):
+            token = str(entry.options.get(CONF_MA_TOKEN) or "").strip()
+            if token:
+                return token
+    return ""
+
+
+async def _save_as_admin(
+    hass: HomeAssistant, url: str, token: str, instance: str, values: dict[str, Any]
+) -> None:
+    """Change the Party plugin's settings on a connection of our own, as the administrator.
+
+    Home Assistant's integration depends on Music Assistant's client, so it is
+    there wherever Music Assistant is; imported here so its absence costs only
+    this.
+    """
+    from music_assistant_client import MusicAssistantClient
+
+    async with MusicAssistantClient(
+        url, async_get_clientsession(hass), token=token
+    ) as client:
+        await client.send_command(
+            "config/providers/save",
+            provider_domain=PARTY_DOMAIN,
+            values=values,
+            instance_id=instance,
+        )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/music_assistant/party",
+        vol.Required("entity_id"): str,
+    }
+)
+@websocket_api.async_response
+async def websocket_party(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Party mode as it is, for the Music Assistant behind a player."""
+    state = await party_state(_client(hass, msg["entity_id"]))
+    connection.send_result(msg["id"], state)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/music_assistant/set_party",
+        vol.Required("entity_id"): str,
+        vol.Optional("enabled"): bool,
+        vol.Optional("karaoke"): bool,
+    }
+)
+@websocket_api.async_response
+async def websocket_set_party(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Let guests join or stop them, karaoke on or off: the Party plugin's settings.
+
+    Open to every user, as a service call is: a party is switched at the
+    party, on whoever's phone is at hand.
+    """
+    entry = _entry(hass, msg["entity_id"])
+    mass = _client(hass, msg["entity_id"])
+    instance = await _party_instance(mass) if mass else None
+    if not entry or not instance:
+        connection.send_error(
+            msg["id"], "no_party", "Music Assistant has no Party plugin"
+        )
+        return
+    token = admin_token(hass)
+    if not token:
+        connection.send_error(
+            msg["id"],
+            "needs_token",
+            "Switching party mode needs a Music Assistant administrator's token "
+            "in Better Mobile Dashboard's options",
+        )
+        return
+    values = {
+        key: msg[name]
+        for name, key in (("enabled", PARTY_GUEST_ACCESS), ("karaoke", PARTY_KARAOKE))
+        if name in msg
+    }
+    if not values:
+        connection.send_result(msg["id"], await party_state(mass))
+        return
+    try:
+        await _save_as_admin(hass, entry.data["url"], token, instance, values)
+    except Exception as err:  # reported, not raised: a wrong token, say
+        connection.send_error(msg["id"], "failed", str(err) or type(err).__name__)
+        return
+    # Saving reloads the plugin: its link comes back once it has.
+    state = await party_state(mass)
+    for _ in range(10):
+        if state["enabled"] == msg.get("enabled", state["enabled"]) and state[
+            "karaoke"
+        ] in (None, msg.get("karaoke", state["karaoke"])):
+            break
+        await asyncio.sleep(0.5)
+        state = await party_state(mass)
+    connection.send_result(msg["id"], state)
 
 
 @websocket_api.websocket_command(

@@ -40,7 +40,7 @@ const MediaPage: React.FC = () => {
   }, [cinemas]);
   const all = useIdList(hass =>
     (config.media.players.length
-      ? config.media.players.filter(id => hass.states[id])
+      ? config.media.players.filter(id => hass.states[id] && !hidden.has(id))
       : findEntities(hass, hass.states, hidden, entity => domainOf(entity.entity_id) === 'media_player').filter(
           id => hass.entities[id]?.platform !== MUSIC_ASSISTANT
         )

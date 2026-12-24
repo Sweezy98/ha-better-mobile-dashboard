@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
-import { u } from '../../theme/theme';
+import { u, safeArea } from '../../theme/theme';
 import { glass } from '../../theme/glass';
 import { pushBack } from '../../lib/back';
 import { useInPreview } from '../../layout/LayoutProvider';
@@ -39,7 +39,7 @@ const StyledDialog = styled.dialog`
   margin: 0 auto;
   width: 100%;
   max-width: ${u(40)};
-  max-height: calc(min(var(--bmd-visible, 100dvh), 100dvh) - max(${u(3)}, calc(env(safe-area-inset-top) + ${u(1)})));
+  max-height: calc(min(var(--bmd-visible, 100dvh), 100dvh) - max(${u(3)}, calc(${safeArea('top')} + ${u(1)})));
   padding: 0;
   border-radius: ${u(2)} ${u(2)} 0 0;
   ${({ theme }) => glass(theme.surface.sheet, 30)}
@@ -155,12 +155,23 @@ const StyledClose = styled.button`
   }
 `;
 
+/* What stays in view while the body scrolls under it: a player, say. */
+const StyledPinned = styled.div`
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: ${u(1)};
+  padding: 0 ${u(1.6)} ${u(1)};
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  margin-bottom: ${u(1)};
+`;
+
 const StyledBody = styled.div`
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 ${u(1.6)} max(${u(1.6)}, calc(env(safe-area-inset-bottom) + ${u(0.8)}));
+  padding: 0 ${u(1.6)} max(${u(1.6)}, calc(${safeArea('bottom')} + ${u(0.8)}));
   display: flex;
   flex-direction: column;
   gap: ${u(1.2)};
@@ -184,6 +195,8 @@ interface SheetProps {
   children: React.ReactNode;
   /** The colour of what it shows when that is on, for the sheen. */
   onColor?: string;
+  /** Kept in view above the body, which scrolls on its own. */
+  pinned?: React.ReactNode;
 }
 
 /**
@@ -196,7 +209,7 @@ interface SheetProps {
  */
 const Sheet: React.FC<SheetProps> = props => (props.open ? <OpenSheet {...props} /> : null);
 
-const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, children, onColor }) => {
+const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, children, onColor, pinned }) => {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useT();
   const preview = useInPreview();
@@ -289,6 +302,7 @@ const OpenSheet: React.FC<SheetProps> = ({ onClose, title, leading, trailing, ch
             <Icon icon='mdi:close' />
           </StyledClose>
         </StyledHead>
+        {pinned && <StyledPinned>{pinned}</StyledPinned>}
         <StyledBody>{children}</StyledBody>
       </StyledDialog>
     </>

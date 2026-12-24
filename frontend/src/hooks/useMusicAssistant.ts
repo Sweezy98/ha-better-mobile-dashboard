@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { callWS, getHass, useEntity, useHassReady } from '../ha/store';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { callService, callWS, getHass, useEntity, useHassReady, useHassSelector } from '../ha/store';
 import {
   chooseTarget,
   libraryItems,
+  musicDisplays,
+  NO_PARTY,
   NO_QUEUE,
   readQueue,
   searchItems,
+  showsParty,
   type LibraryKind,
+  type PartyState,
   type MaPlayer,
   type MaQueue,
   type MusicItem,
@@ -88,6 +92,88 @@ export function useMusicAssistant(entity: string, fast: boolean) {
 }
 
 export type MusicAssistant = ReturnType<typeof useMusicAssistant>;
+
+/** Why switching party mode failed: a known code, or the server's own words. */
+export type PartyError = { code: 'needs_token' | 'no_party' | 'failed'; message: string };
+
+/** How often party mode is asked after, so one switched in Music Assistant itself shows soon. */
+const PARTY_POLL_MS = 15_000;
+
+/** Music Assistant's displays -- a TV with its Cast player -- that can show its Party dashboard. */
+export function useMusicDisplays(): string[] {
+  const list = useHassSelector(hass => musicDisplays(hass.states, id => hass.entities[id]?.platform).join(' '), '');
+  return useMemo(() => list.split(' ').filter(Boolean), [list]);
+}
+
+/**
+ * Party mode of the Music Assistant behind a player, as Better Wall Dashboard
+ * has it: whether it can be had, whether guests can join and their link, and
+ * karaoke. Asked again every few seconds while it shows. A party started
+ * here goes on Music Assistant's displays by itself, and comes off them when
+ * ended here.
+ */
+export function useParty(entityId: string | undefined, active: boolean) {
+  const ready = useHassReady();
+  const [party, setParty] = useState<PartyState>(NO_PARTY);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<PartyError | null>(null);
+  const displays = useMusicDisplays();
+
+  useEffect(() => {
+    if (!ready || !entityId || !active) return;
+    let alive = true;
+    const ask = () =>
+      callWS<PartyState>({ type: `${CMD}/party`, entity_id: entityId })
+        .then(result => alive && setParty(result))
+        .catch(() => alive && setParty(NO_PARTY));
+    void ask();
+    const timer = window.setInterval(() => void ask(), PARTY_POLL_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [ready, entityId, active]);
+
+  const onDisplays = useCallback(
+    (show: boolean) =>
+      Promise.allSettled(
+        displays
+          .filter(id => show || showsParty(getHass()?.states[id]))
+          .map(id =>
+            show
+              ? callService('media_player', 'play_media', { media_content_type: 'dashboard', media_content_id: 'party' }, { entity_id: id })
+              : callService('media_player', 'turn_off', undefined, { entity_id: id })
+          )
+      ),
+    [displays]
+  );
+
+  const change = useCallback(
+    (values: { enabled?: boolean; karaoke?: boolean }) => {
+      if (!entityId) return;
+      setBusy(true);
+      setError(null);
+      callWS<PartyState>({ type: `${CMD}/set_party`, entity_id: entityId, ...values })
+        .then(result => {
+          setParty(result);
+          if (values.enabled !== undefined) void onDisplays(values.enabled && result.enabled);
+        })
+        .catch((err: { code?: string; message?: string }) =>
+          setError({
+            code: err?.code === 'needs_token' || err?.code === 'no_party' ? err.code : 'failed',
+            message: err?.message ?? String(err),
+          })
+        )
+        .finally(() => setBusy(false));
+    },
+    [entityId, onDisplays]
+  );
+  const setEnabled = useCallback((enabled: boolean) => change({ enabled }), [change]);
+  const setKaraoke = useCallback((karaoke: boolean) => change({ karaoke }), [change]);
+  return { party, busy, error, setEnabled, setKaraoke, displays };
+}
+
+export type Party = ReturnType<typeof useParty>;
 
 /** The queue a player plays from, asked again every few seconds while it shows. */
 export function useMaQueue(entityId: string | undefined, playerId: string | undefined, active: boolean) {

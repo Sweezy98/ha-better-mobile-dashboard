@@ -13,7 +13,7 @@ import { MusicSheet } from '../media/MusicSheet';
 import { CinemaSheet } from '../media/Cinema';
 import { TravelSheet } from '../travel/Travel';
 import { openingIds, isOpen } from '../../lib/openings';
-import { StyledEmpty, StyledRow, StyledRowButton } from '../base/ui';
+import { StyledEmpty, StyledPill, StyledRow, StyledRowButton } from '../base/ui';
 import { getHass, useEntity, useHassSelector } from '../../ha/store';
 import type { Hass } from '../../ha/types';
 import { useNotifications, dismissNotification } from '../../hooks/useNotifications';
@@ -75,8 +75,11 @@ const PICKABLE: Record<'favorites' | 'quick_actions', (hass: Hass, id: string) =
 const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ target }) => {
   const t = useT();
   const [query, setQuery] = useState('');
-  const { personal, updatePersonal, hidden } = useLayoutContext();
+  const { personal, updatePersonal, hidden, config } = useLayoutContext();
   const chosen = personal[target];
+  // The house's own, as the editor set them for those who changed nothing.
+  const defaults = config.home[target];
+  const changed = chosen.join(',') !== defaults.join(',');
   const registries = useHassSelector(hass => hass.entities, {});
   const ids = useMemo(() => {
     const hass = getHass();
@@ -97,7 +100,19 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ targ
   const order = shown.split(' ').filter(Boolean);
   const set = (change: (list: string[]) => string[]) => updatePersonal(current => ({ ...current, [target]: change(current[target]) }));
   return (
-    <Sheet open onClose={closeSheet} title={t(`section_${target}`)}>
+    <Sheet
+      open
+      onClose={closeSheet}
+      title={t(`section_${target}`)}
+      trailing={
+        changed ? (
+          <StyledPill type='button' onClick={() => updatePersonal(current => ({ ...current, [target]: [...defaults] }))}>
+            <Icon className='icon' icon='mdi:restore' />
+            {t('reset_to_default')}
+          </StyledPill>
+        ) : undefined
+      }
+    >
       {/* What is on the home page now, in its order: moved here, or taken off. */}
       {order.length > 0 && !query && (
         <>
@@ -377,7 +392,6 @@ const NotificationsSheet: React.FC = () => {
 
 const PeopleSheet: React.FC = () => {
   const t = useT();
-  const now = useNow();
   const joined = useHassSelector(
     hass =>
       Object.keys(hass.states)
@@ -400,7 +414,6 @@ const PeopleSheet: React.FC = () => {
               </span>
               <span className='text'>
                 <span className='name'>{entity?.attributes.friendly_name}</span>
-                <span className='sub'>{relativeTime(entity?.last_changed, t, now)}</span>
               </span>
               <span className='end' style={{ color: entity?.state === 'home' ? theme.colors.success : undefined }}>
                 {formatState(hass, entity, t)}

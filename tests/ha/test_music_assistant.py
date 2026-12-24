@@ -1,4 +1,4 @@
-"""Music Assistant's players and queues, and its pictures through the proxy."""
+"""Music Assistant's players, queues and party mode, and its pictures through the proxy."""
 
 from __future__ import annotations
 
@@ -9,7 +9,11 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.better_mobile_dashboard import music_assistant
-from custom_components.better_mobile_dashboard.const import DOMAIN
+from custom_components.better_mobile_dashboard.const import (
+    CONF_MA_TOKEN,
+    DOMAIN,
+    WALL_DOMAIN,
+)
 
 
 class FakeMass:
@@ -114,9 +118,16 @@ class FakeEntry:
         self.data = {"url": "http://mass:8095"}
 
 
-async def _setup(hass: HomeAssistant, monkeypatch, mass: Any | None) -> None:
+async def _setup(
+    hass: HomeAssistant, monkeypatch, mass: Any | None, token: str = ""
+) -> None:
     assert await async_setup_component(hass, "http", {})
-    entry = MockConfigEntry(domain=DOMAIN, title="Better Mobile Dashboard", data={})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Better Mobile Dashboard",
+        data={},
+        options={CONF_MA_TOKEN: token} if token else {},
+    )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -124,6 +135,156 @@ async def _setup(hass: HomeAssistant, monkeypatch, mass: Any | None) -> None:
     monkeypatch.setattr(
         music_assistant, "_entry", lambda _hass, _entity: FakeEntry() if mass else None
     )
+
+    # The administrator's own connection: the same server, as the fake has it.
+    async def save_as_admin(_hass, url, admin, instance, values) -> None:
+        assert url == "http://mass:8095"
+        assert admin == music_assistant.admin_token(_hass)
+        await mass.send_command(
+            "config/providers/save",
+            provider_domain="party",
+            values=values,
+            instance_id=instance,
+        )
+
+    monkeypatch.setattr(music_assistant, "_save_as_admin", save_as_admin)
+
+
+async def test_party_mode_is_read_and_switched(
+    hass, hass_ws_client, monkeypatch
+) -> None:
+    """Guests join by the link Music Assistant answers once guest access is on."""
+    mass = FakeMass()
+    await _setup(hass, monkeypatch, mass, token="admin-token")
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id(
+        {"type": f"{DOMAIN}/music_assistant/party", "entity_id": "media_player.x"}
+    )
+    result = await client.receive_json()
+    assert result["success"], result
+    assert result["result"] == {
+        "available": True,
+        "enabled": False,
+        "url": None,
+        "karaoke": False,
+    }
+
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/set_party",
+            "entity_id": "media_player.x",
+            "enabled": True,
+        }
+    )
+    result = await client.receive_json()
+    assert result["success"], result
+    assert result["result"]["enabled"] is True
+    assert result["result"]["url"] == "http://ma:8095/?join=CODE"
+    # Guest access and nothing else.
+    assert mass.saved == [
+        {
+            "provider_domain": "party",
+            "values": {"enable_guest_access": True},
+            "instance_id": "party--1",
+        }
+    ]
+
+    # Karaoke on its own, guest access left as it is.
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/set_party",
+            "entity_id": "media_player.x",
+            "karaoke": True,
+        }
+    )
+    result = await client.receive_json()
+    assert result["success"], result
+    assert (result["result"]["enabled"], result["result"]["karaoke"]) == (True, True)
+    assert mass.saved[-1]["values"] == {"karaoke_mode": True}
+
+
+async def test_switching_needs_an_administrator_token(
+    hass, hass_ws_client, monkeypatch
+) -> None:
+    """Home Assistant's own connection may read the party, not switch it."""
+    mass = FakeMass()
+    await _setup(hass, monkeypatch, mass)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/set_party",
+            "entity_id": "media_player.x",
+            "enabled": True,
+        }
+    )
+    result = await client.receive_json()
+    assert not result["success"]
+    assert result["error"]["code"] == "needs_token"
+    assert mass.saved == []
+
+
+async def test_better_wall_dashboards_token_serves_where_ours_is_empty(
+    hass, hass_ws_client, monkeypatch
+) -> None:
+    mass = FakeMass()
+    await _setup(hass, monkeypatch, mass)
+    wall = MockConfigEntry(
+        domain=WALL_DOMAIN, data={}, options={CONF_MA_TOKEN: "wall-token"}
+    )
+    wall.add_to_hass(hass)
+    # Loaded as far as the token is read: its state, not its setup.
+    monkeypatch.setattr(
+        hass.config_entries,
+        "async_loaded_entries",
+        lambda domain: [wall] if domain == WALL_DOMAIN else [],
+    )
+    assert music_assistant.admin_token(hass) == "wall-token"
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/set_party",
+            "entity_id": "media_player.x",
+            "enabled": True,
+        }
+    )
+    result = await client.receive_json()
+    assert result["success"], result
+    assert mass.saved[-1]["values"] == {"enable_guest_access": True}
+
+
+async def test_the_token_is_an_option_of_the_integration(hass) -> None:
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, title="Better Mobile Dashboard", data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["step_id"] == "init"
+    flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {CONF_MA_TOKEN: "  secret  "}
+    )
+    assert entry.options == {CONF_MA_TOKEN: "secret"}
+
+
+async def test_no_party_without_the_plugin(hass, hass_ws_client, monkeypatch) -> None:
+    await _setup(hass, monkeypatch, FakeMass(party=False))
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": f"{DOMAIN}/music_assistant/party", "entity_id": "media_player.x"}
+    )
+    result = await client.receive_json()
+    assert result["result"]["available"] is False
+
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/music_assistant/set_party",
+            "entity_id": "media_player.x",
+            "enabled": True,
+        }
+    )
+    result = await client.receive_json()
+    assert not result["success"]
+    assert result["error"]["code"] == "no_party"
 
 
 async def test_pictures_are_signed_for_the_proxy(

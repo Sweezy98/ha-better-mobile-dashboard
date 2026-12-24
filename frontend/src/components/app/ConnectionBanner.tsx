@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import styled from 'styled-components';
-import { u } from '../../theme/theme';
+import { u, safeArea } from '../../theme/theme';
 import { glass } from '../../theme/glass';
 import { getHass, useHassReady } from '../../ha/store';
 import { useT } from '../../lib/i18n';
 
 const StyledBanner = styled.div`
   position: absolute;
-  top: max(${u(0.8)}, env(safe-area-inset-top));
+  top: max(${u(0.8)}, ${safeArea('top')});
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;

@@ -724,8 +724,12 @@ import a wall component.
 
 - **Units, not pixels**: every length is `u(n)`; `--u` is set from the width (11 px
   on a 360 px phone, at most 14). Wider screens keep a phone's column, centred.
-- **Safe areas** on everything at an edge (`env(safe-area-inset-*)`); the panel
-  registers with `handle_safe_area`.
+- **Safe areas** on everything at an edge, through `safeArea(side)` in
+  `theme/theme.ts` -- Home Assistant's `--safe-area-inset-*`, which take the
+  Android app's `--app-safe-area-inset-*` first -- never `env()` alone; the panel
+  registers with `handle_safe_area`. *Failure: `env()` read 0 in the app's web
+  view, which draws under the status and gesture bars: sheets reached under the
+  gesture bar, their foot out of reach and the cinema's "not scrollable".*
 - **Tap does the obvious thing; a long press opens details** (`usePress`): a finger
   that moves more than a few pixels is scrolling, not pressing. Sliders take
   sideways drags only (`touch-action: pan-y`) except inside a sheet, and send their

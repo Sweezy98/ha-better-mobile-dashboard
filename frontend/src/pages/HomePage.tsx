@@ -256,13 +256,12 @@ const Favorites: React.FC = () => {
   );
 };
 
-/** Where the user's own are changed: added, taken off, put in order -- each section its own. */
-const AddButton: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ target }) => {
+/** Where the quick actions are changed: added, taken off, put in order. */
+const AddButton: React.FC<{ target: 'quick_actions' }> = ({ target }) => {
   const t = useT();
   return (
-    <StyledPill type='button' onClick={() => openSheet({ kind: 'pick', target })}>
+    <StyledPill type='button' aria-label={t('edit')} title={t('edit')} onClick={() => openSheet({ kind: 'pick', target })}>
       <Icon className='icon' icon='mdi:pencil-outline' />
-      {t('edit')}
     </StyledPill>
   );
 };
@@ -296,8 +295,9 @@ const HomePage: React.FC = () => {
         <QuickActions />
       </SectionFrame>
     ),
+    // Pinned with the star in a device's details, where it is: no list to pick from.
     favorites: (
-      <SectionFrame id='favorites' action={<AddButton target='favorites' />}>
+      <SectionFrame id='favorites' action={null}>
         <Favorites />
       </SectionFrame>
     ),

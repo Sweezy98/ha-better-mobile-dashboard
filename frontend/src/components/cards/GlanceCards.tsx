@@ -5,10 +5,11 @@ import { card, pressable } from '../../theme/glass';
 import { getHass, useEntity, useHassSelector, useLanguage } from '../../ha/store';
 import { useHistory } from '../../hooks/useHistory';
 import { useForecast } from '../../hooks/useForecast';
-import Sparkline from '../base/Sparkline';
+import MiniGraph from '../base/MiniGraph';
 import Icon from '../base/Icon';
 import { formatNumber, formatState, toNumber } from '../../lib/format';
-import { compassPoint, conditionLabel, isDarkAt, weatherIconUrl } from '../../lib/weather';
+import { compassPoint, conditionLabel, weatherIconUrl } from '../../lib/weather';
+import { formatWeekday } from '../../wall/compat';
 import { useT } from '../../lib/i18n';
 import { outsideHumidity, outsideTemperature } from '../weather/outside';
 import { areaIdOf } from '../../lib/entities';
@@ -20,76 +21,68 @@ const StyledGlance = styled.button`
   ${pressable}
   position: relative;
   width: 100%;
-  height: ${u(10)};
+  height: ${u(10.5)};
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: ${u(1.2)} 0 0;
   overflow: hidden;
   text-align: left;
 
-  .value {
-    padding: 0 ${u(1.3)};
+  /* Better Wall Dashboard's sensor tile: its icon in a circle, the name over
+     the value, and the day's graph filling the foot, edge to edge. */
+  .head {
     display: flex;
-    align-items: baseline;
-    gap: ${u(0.3)};
+    align-items: center;
+    gap: ${u(0.8)};
+    min-width: 0;
+    padding: ${u(0.9)} ${u(0.9)} 0;
   }
 
-  .number {
-    font-size: ${u(2.6)};
-    font-weight: 500;
-    letter-spacing: -0.02em;
-  }
-
-  .unit {
-    font-size: ${u(1.1)};
+  .icon {
+    flex: none;
+    width: ${u(3)};
+    height: ${u(3)};
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: ${u(1.45)};
+    /* A reading is neither on nor off: its icon plain, unlit. */
+    background: ${({ theme }) => theme.surface.icon};
     color: ${({ theme }) => theme.text.secondary};
   }
 
-  .pill {
-    margin: ${u(0.5)} ${u(1.3)} 0;
-    align-self: flex-start;
-    display: inline-flex;
-    max-width: calc(100% - ${u(2.6)});
-    padding: ${u(0.3)} ${u(0.8)};
-    border-radius: ${u(1)};
-    font-size: ${u(0.9)};
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: ${u(0.25)};
+    min-width: 0;
+  }
+
+  .name {
+    font-size: ${u(1.1)};
     font-weight: 600;
-    background: rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .value {
+    font-size: ${u(1)};
+    color: ${({ theme }) => theme.text.secondary};
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .graph {
-    margin-top: auto;
-  }
-
-  .weather-icon {
-    position: absolute;
-    top: ${u(0.2)};
-    right: ${u(0.4)};
-    width: ${u(6.4)};
-    height: ${u(6.4)};
-  }
-
-  .sub {
-    padding: 0 ${u(1.3)} ${u(1.2)};
-    font-size: ${u(1)};
-    color: ${({ theme }) => theme.text.secondary};
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .condition {
-    padding: 0 ${u(1.3)};
-    font-size: ${u(1.05)};
-    font-weight: 600;
+    flex: 1;
+    min-height: ${u(1.5)};
+    margin-top: ${u(0.4)};
+    pointer-events: none;
   }
 `;
 
-/** A reading with its last day drawn under it, and the room it is in. */
+/** A reading with its last day drawn under it, as Better Wall Dashboard's sensor tile: by its own name, or the room's. */
 export const SensorGlance: React.FC<{ entityId: string; label?: string }> = memo(({ entityId, label }) => {
   const entity = useEntity(entityId);
   const language = useLanguage();
@@ -100,17 +93,28 @@ export const SensorGlance: React.FC<{ entityId: string; label?: string }> = memo
   }, undefined);
   if (!entity) return null;
   const value = toNumber(entity.state);
-  const humidity = entity.attributes.device_class === 'humidity';
+  const deviceClass = entity.attributes.device_class as string | undefined;
+  const humidity = deviceClass === 'humidity';
   const color = humidity ? theme.colors.humidity : theme.colors.temperature;
+  const icon =
+    (entity.attributes.icon as string | undefined) ||
+    (deviceClass === 'temperature' ? 'mdi:thermometer' : humidity ? 'mdi:water-percent' : 'mdi:chart-line');
+  const unit = entity.attributes.unit_of_measurement as string | undefined;
   return (
     <StyledGlance type='button' onClick={() => openEntity(entityId)}>
-      <span className='value'>
-        <span className='number'>{value === null ? formatState(getHass(), entity) : formatNumber(value, language, 1)}</span>
-        {value !== null && <span className='unit'>{entity.attributes.unit_of_measurement}</span>}
+      <span className='head'>
+        <span className='icon'>
+          <Icon icon={icon} />
+        </span>
+        <span className='text'>
+          <span className='name'>{label ?? (area || (entity.attributes.friendly_name as string))}</span>
+          <span className='value'>
+            {value === null ? formatState(getHass(), entity) : `${formatNumber(value, language, 1)}${unit ? ` ${unit}` : ''}`}
+          </span>
+        </span>
       </span>
-      <span className='pill'>{label ?? (area || (entity.attributes.friendly_name as string))}</span>
       <span className='graph'>
-        <Sparkline points={history} color={color} height={44} current={value} />
+        <MiniGraph samples={history ?? []} hours={24} color={color} />
       </span>
     </StyledGlance>
   );
@@ -162,13 +166,38 @@ const StyledWeather = styled.button`
     white-space: nowrap;
   }
 
+  /* The air outside, on the right of now: as large as a reading, not a footnote. */
   .humidity {
+    grid-row: 1;
+    grid-column: 3;
+    align-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: ${u(0.15)};
+    padding-left: ${u(0.6)};
+  }
+
+  .humidity .value {
     display: flex;
     align-items: center;
-    gap: ${u(0.25)};
-    margin-top: ${u(0.25)};
-    font-size: ${u(1)};
+    gap: ${u(0.2)};
+    font-size: ${u(1.7)};
+    font-weight: 500;
     color: ${({ theme }) => theme.colors.humidity};
+    white-space: nowrap;
+  }
+
+  .humidity .label {
+    font-size: ${u(0.85)};
+    color: ${({ theme }) => theme.text.secondary};
+  }
+
+  /* With room for the facts, humidity is one of them. */
+  @container (min-width: 520px) {
+    .humidity {
+      display: none;
+    }
   }
 
   .condition {
@@ -221,12 +250,12 @@ const StyledWeather = styled.button`
     font-weight: 600;
   }
 
-  /* The next hours, under now: the shape of the day at a glance -- as
-     many as fit, one row; those that would wrap are cut. */
+  /* The coming days, under now: the week at a glance -- as many as fit,
+     one row; those that would wrap are cut. */
   .hours {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(${u(4.6)}, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(${u(5)}, 1fr));
     grid-template-rows: auto;
     grid-auto-rows: 0;
     overflow: hidden;
@@ -254,6 +283,12 @@ const StyledWeather = styled.button`
 
   .hour .temp {
     font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .hour .low {
+    font-weight: 400;
+    color: ${({ theme }) => theme.text.secondary};
   }
 
   .hour .rain {
@@ -264,9 +299,9 @@ const StyledWeather = styled.button`
 `;
 
 /**
- * The weather, wide: now -- the house's own outside temperature where there
- * is one, the provider's sky and today's range -- and the next six hours.
- * Tapped, the weather sheet with the forecast.
+ * The weather, wide: now -- the house's own outside temperature and humidity
+ * where there are, the provider's sky and today's range -- and the coming
+ * days. Tapped, the weather sheet with the hours and the rest.
  */
 export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = memo(({ entityId, outside }) => {
   const t = useT();
@@ -276,17 +311,19 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
   const own = useHassSelector(hass => outsideTemperature(hass.states, outside), null);
   const ownHumidity = useHassSelector(hass => outsideHumidity(hass.states, outside), null);
   const daily = useForecast(entityId, 'daily');
-  const hourly = useForecast(entityId, 'hourly');
-  const sun = useEntity('sun.sun');
-  const now = Date.now();
   if (!entity) return null;
   const temperature = own ?? toNumber(entity.attributes.temperature);
   const humidity = ownHumidity ?? toNumber(entity.attributes.humidity);
   const today = daily?.[0];
-  const hours = (hourly ?? []).filter(entry => Date.parse(entry.datetime) > now - 1_800_000).slice(0, 12);
+  const days = (daily ?? []).slice(0, 8);
   const a = entity.attributes;
-  const rainToday = today?.precipitation_probability ?? hours[0]?.precipitation_probability;
+  const rainToday = today?.precipitation_probability;
   const facts = [
+    humidity !== null && {
+      icon: 'mdi:water-percent',
+      label: t('humidity'),
+      value: `${formatNumber(humidity, language, 0)} %`,
+    },
     typeof a.apparent_temperature === 'number' && {
       icon: 'mdi:thermometer',
       label: t('feels_like'),
@@ -306,9 +343,6 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
       value: `${formatNumber(a.pressure, language, 0)} ${(a.pressure_unit as string | undefined) ?? ''}`,
     },
   ].filter((fact): fact is { icon: string; label: string; value: string } => Boolean(fact));
-  const dark = (time: string) =>
-    isDarkAt(Date.parse(time), sun?.attributes.next_rising as string | undefined, sun?.attributes.next_setting as string | undefined) ===
-    true;
   return (
     <StyledWeather type='button' onClick={() => openSheet({ kind: 'weather', entityId })}>
       <img className='now-icon' src={weatherIconUrl(entity.state, night)} alt='' />
@@ -325,13 +359,16 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
         <span className='condition' style={{ display: 'block' }}>
           {conditionLabel(entity.state, language)}
         </span>
-        {humidity !== null && (
-          <span className='humidity'>
+      </span>
+      {humidity !== null && (
+        <span className='humidity'>
+          <span className='value'>
             <Icon icon='mdi:water-percent' />
             {formatNumber(humidity, language, 0)} %
           </span>
-        )}
-      </span>
+          <span className='label'>{t('humidity')}</span>
+        </span>
+      )}
       {facts.length > 0 && (
         <span className='facts'>
           {facts.map(fact => (
@@ -343,13 +380,16 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
           ))}
         </span>
       )}
-      {hours.length >= 3 && (
+      {days.length >= 3 && (
         <span className='hours'>
-          {hours.map(entry => (
+          {days.map((entry, index) => (
             <span className='hour' key={entry.datetime}>
-              <span className='time'>{new Intl.DateTimeFormat(language, { hour: '2-digit' }).format(new Date(entry.datetime))}</span>
-              <img src={weatherIconUrl(entry.condition, dark(entry.datetime))} alt='' />
-              <span className='temp'>{entry.temperature === undefined ? '–' : `${formatNumber(entry.temperature, language, 0)}°`}</span>
+              <span className='time'>{index === 0 ? t('today') : formatWeekday(new Date(entry.datetime), language)}</span>
+              <img src={weatherIconUrl(entry.condition, false)} alt='' />
+              <span className='temp'>
+                {entry.temperature === undefined ? '–' : `${formatNumber(entry.temperature, language, 0)}°`}
+                {entry.templow !== undefined && <span className='low'> {formatNumber(entry.templow, language, 0)}°</span>}
+              </span>
               <span className='rain'>{entry.precipitation_probability ? `${entry.precipitation_probability}%` : ''}</span>
             </span>
           ))}

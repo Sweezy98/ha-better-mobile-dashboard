@@ -42,3 +42,9 @@ STORAGE_VERSION: Final = 1
 # Fired after every save, with the id of the user whose own choices changed,
 # or None when the config did -- which every user is showing.
 SIGNAL_LAYOUT_UPDATED: Final = f"{DOMAIN}_layout_updated"
+
+# Music Assistant's party mode is switched as one of its administrators: Home
+# Assistant's own connection may not change its settings. Better Wall
+# Dashboard's token is used where this integration has none.
+CONF_MA_TOKEN: Final = "music_assistant_token"
+WALL_DOMAIN: Final = "better_wall_dashboard"

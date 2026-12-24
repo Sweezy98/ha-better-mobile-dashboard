@@ -10,6 +10,16 @@ import type { DefaultTheme } from 'styled-components';
  */
 export const u = (n: number): string => `calc(var(--u) * ${n})`;
 
+/**
+ * The room the screen's edges leave -- status bar, gesture bar, notch -- as
+ * Home Assistant knows it. Its Android app draws the page under the bars and
+ * passes their size in --app-safe-area-inset-*, which Home Assistant's own
+ * --safe-area-inset-* take first; env() alone reads 0 in older web views,
+ * and a sheet then sat under the gesture bar with its foot out of reach.
+ */
+export const safeArea = (side: 'top' | 'right' | 'bottom' | 'left'): string =>
+  `var(--safe-area-inset-${side}, env(safe-area-inset-${side}, 0px))`;
+
 const theme: DefaultTheme = {
   font: 'var(--ha-font-family-body, Roboto, Noto, sans-serif)',
   surface: {

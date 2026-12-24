@@ -445,6 +445,32 @@ let config: Config = {
     ],
     travel: { ...DEFAULT_CONFIG.home.travel, entity: 'sensor.home_to_work', name: 'To work' },
   },
+  media: {
+    ...DEFAULT_CONFIG.media,
+    // A home cinema long enough to scroll: presets, switches, devices.
+    cinemas: [
+      {
+        entity: 'media_player.bedroom_tv',
+        name: 'Heimkino',
+        options: {
+          presets: ['HDMI 1', 'HDMI 2', 'Bluetooth', 'Radio', 'Spotify', 'Netflix'].map((value, index) => ({
+            id: `p${index}`,
+            kind: 'source',
+            value,
+            name: value,
+          })),
+          switches: ['input_boolean.guest_mode', 'switch.coffee_machine', 'switch.washer_power'].map((entity, index) => ({
+            id: `s${index}`,
+            entity,
+          })),
+          devices: ['media_player.living_room_speaker', 'light.living_room_floor_lamp'].map((entity, index) => ({
+            id: `d${index}`,
+            entity,
+          })),
+        },
+      },
+    ],
+  },
 };
 let personal: Personal = {
   ...DEFAULT_PERSONAL,

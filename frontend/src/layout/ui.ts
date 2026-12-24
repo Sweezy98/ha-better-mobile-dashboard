@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { PageId } from './types';
+import { pushBack } from '../lib/back';
 
 /**
  * What is on screen: the page, the room opened on it, whether the user is
@@ -49,9 +50,25 @@ export function useUi(): UiState {
   );
 }
 
+/**
+ * Each page opened is a step back: the phone's back button or gesture goes
+ * to the page before, and the one before that, as in any app -- and leaves
+ * the dashboard only from the page it opened on. (A sheet or a room open
+ * over a page closes first: those are steps of their own.)
+ */
+const visited: (() => void)[] = [];
+
 export function goTo(page: PageId): void {
+  const previous = state.page;
   // Editing is the home page's: favourites and quick actions.
   set({ page, room: null, sheet: null, editing: false });
+  if (page === previous) return;
+  visited.push(
+    pushBack(() => {
+      visited.pop();
+      set({ page: previous, room: null, sheet: null, editing: false });
+    })
+  );
 }
 
 export const openRoom = (room: string | null): void => set({ room });
@@ -73,7 +90,11 @@ if (typeof document !== 'undefined') {
       hiddenAt = Date.now();
       return;
     }
-    if (hiddenAt !== null && Date.now() - hiddenAt >= AWAY_MS) set({ page: 'home', room: null, sheet: null, editing: false });
+    if (hiddenAt !== null && Date.now() - hiddenAt >= AWAY_MS) {
+      // Home again, and the pages visited before are no way back any more.
+      while (visited.length) visited.pop()?.();
+      set({ page: 'home', room: null, sheet: null, editing: false });
+    }
     hiddenAt = null;
   });
 }

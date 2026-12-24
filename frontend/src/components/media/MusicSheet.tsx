@@ -13,9 +13,11 @@ import {
   useMusicAssistant,
   useMusicLibrary,
   useNowPlaying,
+  useParty,
   useSignedImages,
   type MusicAssistant,
 } from '../../hooks/useMusicAssistant';
+import PartyView from './PartyView';
 import { LIBRARY_KINDS, queueItemFree, type LibraryKind, type MusicItem } from '../../wall/musicAssistant';
 import theme from '../../theme/theme';
 
@@ -312,9 +314,11 @@ const Library: React.FC<{ music: MusicAssistant }> = ({ music }) => {
 export const MusicSheet: React.FC<{ entityId: string }> = ({ entityId }) => {
   const t = useT();
   const music = useMusicAssistant(entityId, true);
-  const [tab, setTab] = useState<'queue' | 'library'>('queue');
-  return (
-    <Sheet open onClose={closeSheet} title='Music Assistant' leading={<Icon icon='mdi:music-circle' />}>
+  const party = useParty(entityId, true);
+  const [tab, setTab] = useState<'queue' | 'library' | 'party'>('queue');
+  // The player and the tabs stay in view; what is under them scrolls.
+  const pinned = (
+    <>
       {music.players.length > 1 && (
         <StyledPlayers aria-label={t('music_play_on')}>
           {music.players.map(player => (
@@ -338,8 +342,28 @@ export const MusicSheet: React.FC<{ entityId: string }> = ({ entityId }) => {
         <button type='button' aria-pressed={tab === 'library'} onClick={() => setTab('library')}>
           {t('music_library')}
         </button>
+        {party.party.available && (
+          <button type='button' aria-pressed={tab === 'party'} onClick={() => setTab('party')}>
+            {party.party.enabled && (
+              <span style={{ color: theme.colors.warm }}>
+                <Icon icon='mdi:party-popper' />
+              </span>
+            )}{' '}
+            {t('music_party')}
+          </button>
+        )}
       </StyledSegments>
-      {tab === 'queue' ? <Queue music={music} /> : <Library music={music} />}
+    </>
+  );
+  return (
+    <Sheet open onClose={closeSheet} title='Music Assistant' leading={<Icon icon='mdi:music-circle' />} pinned={pinned}>
+      {tab === 'party' && party.party.available ? (
+        <PartyView party={party} />
+      ) : tab === 'library' ? (
+        <Library music={music} />
+      ) : (
+        <Queue music={music} />
+      )}
     </Sheet>
   );
 };
