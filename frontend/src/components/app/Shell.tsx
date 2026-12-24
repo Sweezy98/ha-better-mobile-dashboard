@@ -7,6 +7,7 @@ import EditBar from './EditBar';
 import SheetHost from '../sheets/SheetHost';
 import ConnectionBanner from './ConnectionBanner';
 import { useLayoutContext } from '../../layout/LayoutProvider';
+import { useImageUrl } from '../../hooks/useImageUrl';
 import { goTo, useUi } from '../../layout/ui';
 import type { PageId } from '../../layout/types';
 import { useT } from '../../lib/i18n';
@@ -17,6 +18,7 @@ import SecurityPage from '../../pages/SecurityPage';
 import MediaPage from '../../pages/MediaPage';
 import IntercomPage from '../../pages/IntercomPage';
 import SystemPage from '../../pages/SystemPage';
+import EnergyPage from '../../pages/EnergyPage';
 
 const StyledShell = styled.div`
   position: relative;
@@ -26,17 +28,44 @@ const StyledShell = styled.div`
   isolation: isolate;
   background: #131313;
 
-  /* Better Wall Dashboard's mountains, darkened as it has them. */
-  &::before {
+  /* The user's picture -- Better Wall Dashboard's mountains by default --
+     darkened and blurred as they set it. Blurred a little larger than the
+     screen, so the blur has no pale edge. */
+  .bg {
+    position: absolute;
+    inset: calc(var(--blur, 0px) * -2);
+    z-index: -1;
+    background: #131313 center / cover no-repeat;
+    filter: blur(var(--blur, 0px));
+  }
+
+  .bg::after {
     content: '';
     position: absolute;
     inset: 0;
-    z-index: -1;
-    background:
-      linear-gradient(rgba(10, 10, 10, 0.78), rgba(10, 10, 10, 0.86)),
-      url('${backgroundUrl}') center / cover no-repeat;
+    background: linear-gradient(rgba(10, 10, 10, var(--dim)), rgba(10, 10, 10, min(0.97, calc(var(--dim) + 0.08))));
   }
 `;
+
+/** The picture behind the page, as this user set it. */
+const Background: React.FC = () => {
+  const { personal } = useLayoutContext();
+  const { image, dim, blur } = personal.background;
+  const url = useImageUrl(image, backgroundUrl);
+  return (
+    <div
+      className='bg'
+      aria-hidden='true'
+      style={
+        {
+          backgroundImage: url ? `url("${url}")` : undefined,
+          '--dim': dim,
+          '--blur': `${blur}px`,
+        } as React.CSSProperties
+      }
+    />
+  );
+};
 
 const StyledScroll = styled.main`
   --page-pad: max(${u(1.4)}, env(safe-area-inset-left));
@@ -73,6 +102,7 @@ const PAGES: Record<PageId, React.FC> = {
   security: SecurityPage,
   media: MediaPage,
   intercom: IntercomPage,
+  energy: EnergyPage,
   system: SystemPage,
 };
 
@@ -83,7 +113,7 @@ const PAGES: Record<PageId, React.FC> = {
  */
 const Shell: React.FC = () => {
   const t = useT();
-  const { view, error, layout } = useLayoutContext();
+  const { view, error, config: layout } = useLayoutContext();
   const { page, room, editing } = useUi();
   const scroll = useRef<HTMLElement>(null);
   const positions = useRef(new Map<string, number>());
@@ -103,6 +133,7 @@ const Shell: React.FC = () => {
   if (error) {
     return (
       <StyledShell>
+        <Background />
         <StyledMessage>{error === 'not_loaded' ? t('not_loaded') : error}</StyledMessage>
       </StyledShell>
     );
@@ -110,6 +141,7 @@ const Shell: React.FC = () => {
   if (!view) {
     return (
       <StyledShell>
+        <Background />
         <StyledMessage>{t('loading')}</StyledMessage>
       </StyledShell>
     );
@@ -117,6 +149,7 @@ const Shell: React.FC = () => {
   const Page = PAGES[current];
   return (
     <StyledShell>
+      <Background />
       <StyledScroll ref={scroll}>
         <Page key={current} />
       </StyledScroll>

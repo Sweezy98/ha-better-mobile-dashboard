@@ -15,6 +15,7 @@ from custom_components.better_mobile_dashboard.const import (
     APP_ENTRY,
     APP_URL,
     DOMAIN,
+    EDITOR_URL_PATH,
     PANEL_ELEMENT,
     PANEL_URL_PATH,
     START_FILE,
@@ -62,6 +63,12 @@ async def test_setup_registers_the_panel_under_its_fingerprint(
     # Every user's phone: no admin needed to look at the house.
     assert panel.require_admin is False
     assert panel.config["_panel_custom"]["name"] == PANEL_ELEMENT
+    assert panel.config["mode"] == "dashboard"
+    # The editor: the same app, for admins only.
+    editor = hass.data["frontend_panels"][EDITOR_URL_PATH]
+    assert editor.require_admin is True
+    assert editor.config["mode"] == "editor"
+    assert editor.config["_panel_custom"]["module_url"] == _panel_url(hass)
 
 
 async def test_the_start_script_is_loaded_into_every_page(hass: HomeAssistant) -> None:
@@ -103,4 +110,5 @@ async def test_removal_takes_the_panel_and_the_start_page_with_it(
     assert await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert PANEL_URL_PATH not in hass.data.get("frontend_panels", {})
+    assert EDITOR_URL_PATH not in hass.data.get("frontend_panels", {})
     assert "default_panel" not in (store.data.get("core") or {})

@@ -11,10 +11,16 @@ export type SheetRequest =
   | { kind: 'entity'; entityId: string }
   | { kind: 'customize' }
   | { kind: 'more' }
-  | { kind: 'pick'; target: 'favorites' | 'quick_actions' | 'glance' }
+  | { kind: 'pick'; target: 'favorites' | 'quick_actions' }
   | { kind: 'weather'; entityId: string }
   | { kind: 'notifications' }
-  | { kind: 'people' };
+  | { kind: 'people' }
+  | { kind: 'openings' }
+  | { kind: 'travel' }
+  | { kind: 'appliance'; entityId: string }
+  | { kind: 'cover'; entityId: string }
+  | { kind: 'music'; entityId: string }
+  | { kind: 'cinema'; index: number };
 
 interface UiState {
   page: PageId;

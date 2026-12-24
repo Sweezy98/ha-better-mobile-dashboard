@@ -132,8 +132,11 @@ const Reading: React.FC<{ entityId: string; icon: string; color: string }> = ({ 
 /** A room at a glance: its climate, and what is on, open or playing in it. */
 const RoomCard: React.FC<{ areaId: string; compact?: boolean; order?: string[] }> = ({ areaId, compact, order }) => {
   const t = useT();
-  const { editing } = useUi();
-  const { hidden, layout, update } = useLayoutContext();
+  const { editing: phoneEditing } = useUi();
+  const { hidden, config: layout, updateConfig } = useLayoutContext();
+  // The rooms' order is the house's: an admin's to change.
+  const editing = phoneEditing && updateConfig !== null;
+  const update = updateConfig ?? (() => undefined);
   const area = useHassSelector(hass => hass.areas[areaId], undefined);
   const key = useHassSelector(hass => roomSummaryKey(hass, areaId, hidden), '');
   if (!area) return null;

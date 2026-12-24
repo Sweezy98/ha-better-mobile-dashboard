@@ -3,10 +3,9 @@ import styled from 'styled-components';
 import { u } from '../../theme/theme';
 import { glass } from '../../theme/glass';
 import Icon from '../base/Icon';
-import { useLayout } from '../../layout/LayoutProvider';
+import { useConfig } from '../../layout/LayoutProvider';
 import { goTo, openSheet, useUi } from '../../layout/ui';
-import { MAX_NAV_PAGES, type PageId } from '../../layout/types';
-import { splitNav } from '../../layout/order';
+import type { PageId } from '../../layout/types';
 import { useT } from '../../lib/i18n';
 import { usePageBadges } from './badges';
 
@@ -17,6 +16,7 @@ export const PAGE_ICONS: Record<PageId, string> = {
   security: 'mdi:shield-home',
   media: 'mdi:play-circle',
   intercom: 'mdi:doorbell-video',
+  energy: 'mdi:lightning-bolt',
   system: 'mdi:cog',
 };
 
@@ -44,12 +44,8 @@ export const StyledDock = styled.div`
 `;
 
 const StyledNav = styled.nav`
-  position: relative;
   max-width: ${u(40)};
   margin: 0 auto;
-  display: flex;
-  justify-content: space-around;
-  gap: ${u(0.3)};
   padding: ${u(0.55)};
   border-radius: ${u(2.6)};
   ${({ theme }) => glass(theme.surface.bar, 22)}
@@ -58,11 +54,48 @@ const StyledNav = styled.nav`
     0 ${u(0.6)} ${u(2.4)} rgba(0, 0, 0, 0.45);
 `;
 
+/*
+ * Equal places, an icon over its name. The open one is lit and a
+ * highlight slides behind it: each place is the same share of the row, so
+ * where the highlight goes follows from the index alone, in CSS.
+ */
+const GAP = 0.3;
+
+const StyledRow = styled.div`
+  --unit: calc((100% - ${u(GAP)} * (var(--n) - 1)) / var(--n));
+  position: relative;
+  display: flex;
+  gap: ${u(GAP)};
+
+  .highlight {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--i) * (var(--unit) + ${u(GAP)}));
+    width: var(--unit);
+    border-radius: ${u(2.2)};
+    background: color-mix(in srgb, ${({ theme }) => theme.colors.accent} 26%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: left 0.38s cubic-bezier(0.3, 1.2, 0.4, 1);
+    pointer-events: none;
+  }
+
+  .highlight[data-hidden='true'] {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .highlight {
+      transition: none;
+    }
+  }
+`;
+
 const StyledItem = styled.button`
   position: relative;
   flex: 1 1 0;
   min-width: 0;
-  height: ${u(4.4)};
+  height: ${u(4.6)};
   border-radius: ${u(2.2)};
   display: flex;
   flex-direction: column;
@@ -70,33 +103,43 @@ const StyledItem = styled.button`
   justify-content: center;
   gap: ${u(0.2)};
   color: ${({ theme }) => theme.text.muted};
-  transition:
-    background-color 0.25s ease,
-    color 0.25s ease;
+  transition: color 0.25s ease;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 
   .icon {
-    font-size: ${u(1.7)};
+    font-size: ${u(1.75)};
+    transition: transform 0.2s ease;
   }
 
   .label {
-    font-size: ${u(0.78)};
-    font-weight: 600;
     max-width: 100%;
+    font-size: ${u(0.8)};
+    font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  /* No wash on hover: it would sit beside the highlight and look cut off. */
+  @media (hover: hover) {
+    &:hover {
+      color: ${({ theme }) => theme.text.primary};
+    }
+  }
+
+  &:active .icon {
+    transform: scale(0.88);
+  }
+
   &[aria-current='page'] {
     color: #fff;
-    background-color: color-mix(in srgb, ${({ theme }) => theme.colors.accent} 26%, transparent);
   }
 
   .dot {
     position: absolute;
-    top: ${u(0.6)};
-    left: calc(50% + ${u(0.8)});
+    top: ${u(0.55)};
+    left: calc(50% + ${u(0.7)});
     width: ${u(0.7)};
     height: ${u(0.7)};
     border-radius: 50%;
@@ -105,42 +148,57 @@ const StyledItem = styled.button`
   }
 `;
 
+/** Places in the bar: four pages and More, when there are more than five. */
+export const BAR_PLACES = 5;
+
 /**
- * The pages, along the bottom where a thumb reaches them. Five fit; with
- * more, the fifth place is "More", which lists the rest.
+ * The pages in the bar, and those behind More. A page opened from More
+ * takes the last page's place while it is open -- so what is on screen is
+ * always lit in the bar -- and gives it back when another page is chosen.
+ */
+export function barPages(pages: PageId[], current: PageId): { bar: PageId[]; more: PageId[] } {
+  if (pages.length <= BAR_PLACES) return { bar: pages, more: [] };
+  const bar = pages.slice(0, BAR_PLACES - 1);
+  const more = pages.slice(BAR_PLACES - 1);
+  if (more.includes(current)) bar[bar.length - 1] = current;
+  return { bar, more };
+}
+
+/**
+ * The pages, along the bottom where a thumb reaches them: an icon over its
+ * name each, the open one lit with a highlight that slides to it. With more
+ * than five, four and More.
  */
 const BottomNav: React.FC<{ pages: PageId[] }> = ({ pages }) => {
   const t = useT();
   const { page } = useUi();
-  const layout = useLayout();
+  const layout = useConfig();
   const badges = usePageBadges(layout);
-  const { bar, more } = splitNav(pages, MAX_NAV_PAGES);
-  const moreActive = more.includes(page);
-  const moreBadge = more.some(id => badges[id]);
+  const { bar, more } = barPages(pages, page);
+  const places = bar.length + (more.length ? 1 : 0);
+  const index = bar.indexOf(page);
+  const moreBadge = more.some(id => id !== page && badges[id]);
   return (
     <StyledNav aria-label={t('pages')}>
-      {bar.map(id => (
-        <StyledItem key={id} type='button' aria-current={page === id ? 'page' : undefined} onClick={() => goTo(id)}>
-          <Icon className='icon' icon={PAGE_ICONS[id]} />
-          <span className='label'>{t(`page_${id}`)}</span>
-          {badges[id] && <span className='dot' style={{ '--dot': badges[id] } as React.CSSProperties} />}
-        </StyledItem>
-      ))}
-      {more.length > 0 && (
-        // Always "More", whatever is open behind it: the place where the other
-        // pages are must not change its name. Lit while one of them is open;
-        // the list marks which.
-        <StyledItem
-          type='button'
-          aria-current={moreActive ? 'page' : undefined}
-          aria-haspopup='dialog'
-          onClick={() => openSheet({ kind: 'more' })}
-        >
-          <Icon className='icon' icon='mdi:dots-horizontal' />
-          <span className='label'>{t('more')}</span>
-          {moreBadge && <span className='dot' />}
-        </StyledItem>
-      )}
+      <StyledRow style={{ '--n': places, '--i': Math.max(0, index) } as React.CSSProperties}>
+        <span className='highlight' aria-hidden='true' data-hidden={index < 0} />
+        {bar.map(id => (
+          <StyledItem key={id} type='button' aria-current={page === id ? 'page' : undefined} onClick={() => goTo(id)}>
+            <Icon className='icon' icon={PAGE_ICONS[id]} />
+            <span className='label'>{t(`page_${id}`)}</span>
+            {badges[id] && <span className='dot' style={{ '--dot': badges[id] } as React.CSSProperties} />}
+          </StyledItem>
+        ))}
+        {more.length > 0 && (
+          // Always "More", whatever is open: the place where the other pages
+          // are does not change its name.
+          <StyledItem type='button' aria-haspopup='dialog' onClick={() => openSheet({ kind: 'more' })}>
+            <Icon className='icon' icon='mdi:dots-horizontal' />
+            <span className='label'>{t('more')}</span>
+            {moreBadge && <span className='dot' />}
+          </StyledItem>
+        )}
+      </StyledRow>
     </StyledNav>
   );
 };

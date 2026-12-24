@@ -4,6 +4,8 @@ import theme from './theme/theme';
 import GlobalStyle from './theme/global';
 import { LayoutProvider } from './layout/LayoutProvider';
 import Shell from './components/app/Shell';
+import EditorPage from './components/editor/EditorPage';
+import { usePanelMode } from './panel/mode';
 
 /**
  * Every length is a multiple of `--u`, set here from the dashboard's own
@@ -11,10 +13,15 @@ import Shell from './components/app/Shell';
  * than 14 -- a tablet gets a phone's column, centred, not a giant one.
  * Written straight to the element, so turning the phone renders nothing.
  */
-function useUnit(ref: React.RefObject<HTMLDivElement | null>): void {
+function useUnit(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean): void {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
+    if (!enabled) {
+      // The editor sets its own, on the phone it draws.
+      element.style.setProperty('--u', '12px');
+      return;
+    }
     const apply = () => {
       const width = element.offsetWidth;
       if (!width) return;
@@ -25,12 +32,13 @@ function useUnit(ref: React.RefObject<HTMLDivElement | null>): void {
     const observer = new ResizeObserver(apply);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [ref, enabled]);
 }
 
 const App: React.FC<{ styleTarget: HTMLElement }> = ({ styleTarget }) => {
   const ref = useRef<HTMLDivElement>(null);
-  useUnit(ref);
+  const mode = usePanelMode();
+  useUnit(ref, mode === 'dashboard');
   return (
     // disableCSSOMInjection: rules go in as text, so they survive the
     // container moving to the next panel element (see panel/mount).
@@ -38,9 +46,7 @@ const App: React.FC<{ styleTarget: HTMLElement }> = ({ styleTarget }) => {
       <ThemeProvider theme={theme}>
         <GlobalStyle />
         <div ref={ref} className='bmd-root' style={{ width: '100%', height: '100%', '--u': '12px' } as React.CSSProperties}>
-          <LayoutProvider>
-            <Shell />
-          </LayoutProvider>
+          <LayoutProvider>{mode === 'editor' ? <EditorPage /> : <Shell />}</LayoutProvider>
         </div>
       </ThemeProvider>
     </StyleSheetManager>

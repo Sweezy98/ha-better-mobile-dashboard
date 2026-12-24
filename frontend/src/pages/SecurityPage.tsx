@@ -2,12 +2,12 @@ import { PageHeader, StyledPage } from '../components/app/PageFrame';
 import AlarmCard from '../components/cards/AlarmCard';
 import CameraCard from '../components/cards/CameraCard';
 import Tile from '../components/tiles/Tile';
-import Reading from '../components/cards/Reading';
-import { StyledCard, StyledEmpty, StyledSection, StyledSectionHead, StyledTileGrid } from '../components/base/ui';
+import { StyledEmpty, StyledSection, StyledSectionHead, StyledTileGrid } from '../components/base/ui';
 import { useIdList } from '../hooks/useIdList';
 import { useT } from '../lib/i18n';
 import { useLayoutContext } from '../layout/LayoutProvider';
-import { domainOf, findEntities, isMotion, isOpen, isOpening } from '../lib/entities';
+import { domainOf, findDoorbells, findEntities } from '../lib/entities';
+import { isOpen, openingIds } from '../lib/openings';
 
 const Section: React.FC<{ title: string; count?: string; children: React.ReactNode }> = ({ title, count, children }) => (
   <StyledSection>
@@ -21,21 +21,35 @@ const Section: React.FC<{ title: string; count?: string; children: React.ReactNo
 
 /**
  * Is the house shut? The alarm, the locks, what is open first among the
- * windows and doors, the cameras, and where something moved.
+ * windows and doors, and the cameras that are not the intercom's.
  */
 const SecurityPage: React.FC = () => {
   const t = useT();
-  const { hidden } = useLayoutContext();
+  const { config, hidden } = useLayoutContext();
   const alarms = useIdList(hass => findEntities(hass, hass.states, hidden, entity => domainOf(entity.entity_id) === 'alarm_control_panel'));
-  const locks = useIdList(hass => findEntities(hass, hass.states, hidden, entity => domainOf(entity.entity_id) === 'lock'));
+  const locks = useIdList(hass =>
+    config.security.locks.length
+      ? config.security.locks.filter(id => hass.states[id])
+      : findEntities(hass, hass.states, hidden, entity => domainOf(entity.entity_id) === 'lock')
+  );
   // Open ones first: what the page is for.
   const openings = useIdList(hass => {
-    const all = findEntities(hass, hass.states, hidden, isOpening);
-    return [...all.filter(id => isOpen(hass.states[id])), ...all.filter(id => !isOpen(hass.states[id]))];
+    const all = openingIds(hass, config, hidden);
+    const open = (id: string) => isOpen(id, hass.states[id]?.state) === true;
+    return [...all.filter(open), ...all.filter(id => !open(id))];
   });
-  const openCount = useIdList(hass => openings.filter(id => hass.states[id] && isOpen(hass.states[id]))).length;
-  const cameras = useIdList(hass => findEntities(hass, hass.states, hidden, entity => domainOf(entity.entity_id) === 'camera'));
-  const motion = useIdList(hass => findEntities(hass, hass.states, hidden, isMotion));
+  const openCount = useIdList(hass => openings.filter(id => isOpen(id, hass.states[id]?.state) === true)).length;
+  // The intercom's cameras have a page of their own.
+  const intercomCameras = useIdList(hass =>
+    findDoorbells(hass, hass.states, config.intercom.cameras, config.intercom.doors).flatMap(bell => bell.cameras)
+  );
+  const cameras = useIdList(hass =>
+    config.security.cameras.length
+      ? config.security.cameras.filter(id => hass.states[id])
+      : findEntities(hass, hass.states, hidden, entity => domainOf(entity.entity_id) === 'camera').filter(
+          id => !intercomCameras.includes(id) && !config.intercom.cameras.includes(id)
+        )
+  );
 
   const empty = !alarms.length && !locks.length && !openings.length && !cameras.length;
   return (
@@ -68,15 +82,6 @@ const SecurityPage: React.FC = () => {
           {cameras.map(id => (
             <CameraCard key={id} entityId={id} />
           ))}
-        </Section>
-      )}
-      {motion.length > 0 && (
-        <Section title={t('motion')}>
-          <StyledCard style={{ padding: '0 calc(var(--u) * 1.2)' }}>
-            {motion.map(id => (
-              <Reading key={id} entityId={id} />
-            ))}
-          </StyledCard>
         </Section>
       )}
     </StyledPage>

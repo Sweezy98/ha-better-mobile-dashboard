@@ -1,8 +1,8 @@
 """The dashboard's websocket API.
 
-Every user reads and writes their own layout: the phone is personal, and its
-owner arranges it. Only the default layout, which everyone without one of
-their own sees, needs an admin.
+Every user reads the house's config and writes their own favourites and
+quick actions: the phone is personal, and its owner arranges those. The
+config itself -- pages, rooms, what counts as an opening -- needs an admin.
 """
 
 from __future__ import annotations
@@ -18,22 +18,23 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN, PANEL_URL_PATH, SIGNAL_LAYOUT_UPDATED
 from .panel import app_entry, fingerprint
-from .store import LayoutStore
+from .store import DashboardStore
 
 
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
     for handler in (
         websocket_subscribe,
-        websocket_save,
-        websocket_reset,
+        websocket_save_personal,
+        websocket_reset_personal,
+        websocket_save_config,
         websocket_version,
         websocket_start_page,
     ):
         websocket_api.async_register_command(hass, handler)
 
 
-def _store(hass: HomeAssistant) -> LayoutStore | None:
+def _store(hass: HomeAssistant) -> DashboardStore | None:
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
         return entry.runtime_data
     return None
@@ -43,12 +44,13 @@ def _not_loaded(connection: websocket_api.ActiveConnection, msg_id: int) -> None
     connection.send_error(msg_id, "not_loaded", "Better Mobile Dashboard is not set up")
 
 
-def _view(store: LayoutStore, user: Any) -> dict[str, Any]:
-    layout, own = store.layout_for(user.id)
+def _view(store: DashboardStore, user: Any) -> dict[str, Any]:
+    personal, own = store.personal_for(user.id)
     return {
-        "layout": layout,
-        # Whether this is the user's own, so "back to the default" is offered
-        # only when there is something to go back from.
+        "config": store.config(),
+        "personal": personal,
+        # Whether these are the user's own, so "back to the default" is
+        # offered only when there is something to go back from.
         "custom": own,
         "is_admin": user.is_admin,
     }
@@ -59,10 +61,10 @@ def _view(store: LayoutStore, user: Any) -> dict[str, Any]:
 def websocket_subscribe(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """This user's layout, now and after every change.
+    """The config and this user's own choices, now and after every change.
 
-    A subscription, so a change made on the phone reaches the same user's
-    tablet and the browser on their desk without a reload.
+    A subscription, so a change made in the editor reaches every phone at
+    once, and one made on a phone the same user's other devices.
     """
     store = _store(hass)
     if store is None:
@@ -71,8 +73,8 @@ def websocket_subscribe(
 
     @callback
     def forward(user_id: str | None) -> None:
-        # Another user's layout is none of this connection's business; the
-        # default is, for a user who has none of their own.
+        # Another user's favourites are none of this connection's business;
+        # the config, announced as None, is everybody's.
         if user_id is not None and user_id != connection.user.id:
             return
         connection.send_message(
@@ -88,44 +90,52 @@ def websocket_subscribe(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): f"{DOMAIN}/save",
-        vol.Required("layout"): dict,
-        vol.Optional("default", default=False): bool,
+        vol.Required("type"): f"{DOMAIN}/save_personal",
+        vol.Required("personal"): dict,
     }
 )
 @websocket_api.async_response
-async def websocket_save(
+async def websocket_save_personal(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Save the user's own layout -- or, for an admin, everyone's default."""
+    """Save the user's own favourites and quick actions."""
     if (store := _store(hass)) is None:
         _not_loaded(connection, msg["id"])
         return
-    if msg["default"]:
-        if not connection.user.is_admin:
-            connection.send_error(
-                msg["id"],
-                websocket_api.ERR_UNAUTHORIZED,
-                "Only an admin sets the default layout",
-            )
-            return
-        saved = await store.async_save_default(msg["layout"])
-    else:
-        saved = await store.async_save_user(connection.user.id, msg["layout"])
-    connection.send_result(msg["id"], {"layout": saved})
+    saved = await store.async_save_personal(connection.user.id, msg["personal"])
+    connection.send_result(msg["id"], {"personal": saved})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/reset"})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/reset_personal"})
 @websocket_api.async_response
-async def websocket_reset(
+async def websocket_reset_personal(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Forget the user's own layout: they see the default again."""
+    """Forget the user's own choices: they see the admin's starting point again."""
     if (store := _store(hass)) is None:
         _not_loaded(connection, msg["id"])
         return
-    await store.async_reset_user(connection.user.id)
+    await store.async_reset_personal(connection.user.id)
     connection.send_result(msg["id"], {"reset": True})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/save_config",
+        vol.Required("config"): dict,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_save_config(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Save the house's config, for every phone at once. Admins only."""
+    if (store := _store(hass)) is None:
+        _not_loaded(connection, msg["id"])
+        return
+    saved = await store.async_save_config(msg["config"])
+    connection.send_result(msg["id"], {"config": saved})
 
 
 async def _user_store(hass: HomeAssistant, user_id: str) -> Any | None:

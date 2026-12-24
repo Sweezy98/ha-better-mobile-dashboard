@@ -4,7 +4,7 @@ import Icon from '../base/Icon';
 import { callService, useEntity } from '../../ha/store';
 import { domainOf, shortName } from '../../lib/entities';
 import { useT } from '../../lib/i18n';
-import { useLayout } from '../../layout/LayoutProvider';
+import { useConfig } from '../../layout/LayoutProvider';
 import theme from '../../theme/theme';
 
 /**
@@ -15,7 +15,7 @@ import theme from '../../theme/theme';
 const DoorButton: React.FC<{ entityId: string; label?: string; unlockOnly?: boolean }> = ({ entityId, label, unlockOnly }) => {
   const entity = useEntity(entityId);
   const t = useT();
-  const { confirm_unlock } = useLayout();
+  const { confirm_unlock } = useConfig();
   const [armed, setArmed] = useState(false);
   const [done, setDone] = useState(false);
   useEffect(() => {

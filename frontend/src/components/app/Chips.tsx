@@ -4,23 +4,28 @@ import { glass, pressable } from '../../theme/glass';
 import Icon from '../base/Icon';
 import { getHass, useHassSelector, useIsAdmin } from '../../ha/store';
 import type { Hass } from '../../ha/types';
-import { batteryLevel, domainOf, isListed, isListedDiagnostic, isOpen, isOpening } from '../../lib/entities';
+import { batteryLevel, domainOf, isListed, isListedDiagnostic } from '../../lib/entities';
+import { openingIds } from '../../lib/openings';
+import { countOpen } from '../../wall/openings';
+import { badgeShown, haColor } from '../../lib/status';
+import { useNow } from '../../hooks/useNow';
 import { formatState, entityPicture } from '../../lib/format';
 import { useT } from '../../lib/i18n';
 import { useLayoutContext } from '../../layout/LayoutProvider';
-import { goTo, openSheet, useUi } from '../../layout/ui';
+import { goTo, openEntity, openSheet, useUi } from '../../layout/ui';
 import { move, toggleIn } from '../../layout/order';
-import type { ChipId, Layout } from '../../layout/types';
+import type { ChipId, Config, StatusBadge } from '../../layout/types';
 import { useNotifications } from '../../hooks/useNotifications';
 import theme from '../../theme/theme';
 
 /**
  * One line that scrolls sideways when the chips are many, centred when
  * they fit -- three lines of chips would push the page off the screen.
+ * Centred by auto margins on the ends, not by justify-content: centring
+ * an overflowing row pushes its start out of reach on the left.
  */
 const StyledChips = styled.div`
   display: flex;
-  justify-content: safe center;
   gap: ${u(0.6)};
   overflow-x: auto;
   margin: 0 calc(-1 * var(--page-pad));
@@ -34,6 +39,14 @@ const StyledChips = styled.div`
 
   > * {
     flex: none;
+  }
+
+  > :first-child {
+    margin-left: auto;
+  }
+
+  > :last-child {
+    margin-right: auto;
   }
 `;
 
@@ -106,24 +119,17 @@ function count(hass: Hass, hidden: ReadonlySet<string>, test: (id: string) => bo
 }
 
 /** Every chip's figures, in one pass, as one comparable string. */
-function chipFigures(hass: Hass, layout: Layout, hidden: ReadonlySet<string>): string {
+function chipFigures(hass: Hass, layout: Config, hidden: ReadonlySet<string>): string {
   const states = hass.states;
   let alarm = '';
-  let openingsKnown = 0;
-  const open = count(hass, hidden, id => {
-    const entity = states[id];
-    if (!isOpening(entity)) return false;
-    openingsKnown++;
-    return isOpen(entity);
-  });
+  const openings = openingIds(hass, layout, hidden);
+  const open = countOpen(openings.map(id => ({ entityId: id, state: states[id]?.state })));
   for (const id in states) if (domainOf(id) === 'alarm_control_panel' && !alarm && isListed(id, hass, states, hidden)) alarm = id;
   const lights = count(hass, hidden, id => domainOf(id) === 'light' && states[id].state === 'on' && !states[id].attributes.entity_id);
   const media = count(hass, hidden, id => domainOf(id) === 'media_player' && states[id].state === 'playing');
-  const climate = count(hass, hidden, id => {
-    const action = states[id].attributes.hvac_action;
-    return domainOf(id) === 'climate' && (action === 'heating' || action === 'cooling');
-  });
-  const updates = hass.user?.is_admin ? count(hass, new Set(), id => domainOf(id) === 'update' && states[id].state === 'on') : 0;
+  const updates = hass.user?.is_admin
+    ? count(hass, new Set(), id => domainOf(id) === 'update' && states[id].state === 'on', isListedDiagnostic)
+    : 0;
   const batteries = count(
     hass,
     hidden,
@@ -133,7 +139,7 @@ function chipFigures(hass: Hass, layout: Layout, hidden: ReadonlySet<string>): s
     },
     isListedDiagnostic
   );
-  return [alarm, open, openingsKnown, lights, media, climate, updates, batteries].join('|');
+  return [alarm, open, lights, media, updates, batteries].join('|');
 }
 
 /** The people chip: who is home, as their pictures. */
@@ -148,13 +154,14 @@ const PeopleChip: React.FC<{ editing: boolean; off: boolean; controls?: React.Re
     ''
   );
   const people = joined ? joined.split(',').map(item => item.split(':')) : [];
-  if (!people.length && !editing) return null;
   const home = people.filter(([, state]) => state === 'home');
+  // Only the faces of who is home; with nobody home, no chip at all.
+  if (!home.length && !editing) return null;
   const hass = getHass();
   return (
     <StyledChip type='button' data-off={off} onClick={() => !editing && openSheet({ kind: 'people' })}>
       <span className='avatars'>
-        {(home.length ? home : people).slice(0, 3).map(([id]) => {
+        {home.slice(0, 3).map(([id]) => {
           const entity = hass?.states[id];
           const picture = entityPicture(hass, entity);
           return picture ? (
@@ -166,8 +173,36 @@ const PeopleChip: React.FC<{ editing: boolean; off: boolean; controls?: React.Re
           );
         })}
       </span>
-      {home.length ? t('n_home', { n: home.length }) : t('nobody_home')}
+      {home.length ? t('n_home', { n: home.length }) : t('chip_people')}
       {controls}
+    </StyledChip>
+  );
+};
+
+/**
+ * A status badge: a mode while it is on, a door while it is open, the next
+ * bin collection while it is near -- its own name and its state, in its
+ * colour. Tapped, the entity's details.
+ */
+const StatusChip: React.FC<{ badge: StatusBadge; editing: boolean }> = ({ badge, editing }) => {
+  const entity = useHassSelector(hass => hass.states[badge.entity], undefined);
+  const now = useNow();
+  if (!entity) return null;
+  const shown = badgeShown(badge, entity.state, now);
+  if (!shown && !editing) return null;
+  const name = badge.name || ((entity.attributes.friendly_name as string | undefined) ?? badge.entity);
+  // A mode says its name; what counts down says when.
+  const text = badge.when === 'on' ? name : `${name} · ${formatState(getHass(), entity)}`;
+  const color = haColor(badge.color) ?? theme.colors.accent;
+  return (
+    <StyledChip
+      type='button'
+      data-off={editing && !shown}
+      style={{ '--chip': color } as React.CSSProperties}
+      onClick={() => openEntity(badge.entity)}
+    >
+      <span className='chip-icon'>{badge.icon ? <Icon icon={badge.icon} /> : <Icon entity={entity} entityId={badge.entity} />}</span>
+      {text}
     </StyledChip>
   );
 };
@@ -180,11 +215,14 @@ const PeopleChip: React.FC<{ editing: boolean; off: boolean; controls?: React.Re
 const Chips: React.FC = () => {
   const t = useT();
   const { editing } = useUi();
-  const { layout, hidden, update } = useLayoutContext();
+  const { config: layout, hidden, updateConfig } = useLayoutContext();
+  // Arranging the chips is the house's, not one phone's: admins only.
+  const arranging = editing && updateConfig !== null;
+  const update = updateConfig ?? (() => undefined);
   const isAdmin = useIsAdmin();
   const notifications = useNotifications();
   const figures = useHassSelector(hass => chipFigures(hass, layout, hidden), '');
-  const [alarmId, open, openingsKnown, lights, media, climate, updates, batteries] = figures.split('|');
+  const [alarmId, open, lights, media, updates, batteries] = figures.split('|');
   const alarm = useHassSelector(hass => (alarmId ? hass.states[alarmId] : undefined), undefined);
 
   const data: Record<ChipId, ChipData> = {
@@ -197,18 +235,19 @@ const Chips: React.FC = () => {
       onClick: () => goTo('security'),
     },
     openings: {
-      hidden: !Number(openingsKnown),
-      icon: Number(open) ? 'mdi:window-open-variant' : 'mdi:window-closed-variant',
-      color: Number(open) ? theme.colors.alert : theme.colors.success,
-      text: Number(open) ? t('n_open', { n: open }) : t('all_closed'),
-      onClick: () => goTo('security'),
+      // Only while something is open: all closed is the quiet case.
+      hidden: !Number(open),
+      icon: 'mdi:window-open-variant',
+      color: theme.colors.alert,
+      text: t('n_open', { n: open }),
+      onClick: () => openSheet({ kind: 'openings' }),
     },
     lights: {
       hidden: !Number(lights),
       icon: 'mdi:lightbulb-on',
       color: theme.colors.warm,
       text: t('n_lights', { n: lights }),
-      onClick: () => document.getElementById('bmd-active')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      onClick: () => goTo('rooms'),
     },
     media: {
       hidden: !Number(media),
@@ -216,13 +255,6 @@ const Chips: React.FC = () => {
       color: theme.colors.media,
       text: t('n_playing', { n: media }),
       onClick: () => goTo('media'),
-    },
-    climate: {
-      hidden: !Number(climate),
-      icon: 'mdi:fire',
-      color: theme.colors.heat,
-      text: t('n_heating', { n: climate }),
-      onClick: () => goTo('climate'),
     },
     updates: {
       hidden: !Number(updates) || !isAdmin,
@@ -249,7 +281,7 @@ const Chips: React.FC = () => {
 
   const chips = layout.home.chips;
   const controls = (id: ChipId, off: boolean) =>
-    editing && (
+    arranging && (
       <>
         <Icon icon='mdi:chevron-left' className='move' />
         <span
@@ -266,27 +298,30 @@ const Chips: React.FC = () => {
     );
 
   return (
-    <StyledChips data-editing={editing}>
+    <StyledChips data-editing={arranging}>
+      {layout.home.status.map(badge => (
+        <StatusChip key={badge.entity} badge={badge} editing={arranging} />
+      ))}
       {chips.map(id => {
         const off = layout.home.hidden_chips.includes(id);
-        if (off && !editing) return null;
+        if (off && !arranging) return null;
         const moveLeft = () => update(l => ({ ...l, home: { ...l.home, chips: move(l.home.chips, id, -1) } }));
-        if (id === 'people') return <PeopleChip key={id} editing={editing} off={off} controls={controls(id, off)} />;
+        if (id === 'people') return <PeopleChip key={id} editing={arranging} off={off} controls={controls(id, off)} />;
         const chip = data[id];
-        if (chip.hidden && !editing) return null;
+        if (chip.hidden && !arranging) return null;
         return (
           <StyledChip
             key={id}
             type='button'
-            data-off={editing && (off || chip.hidden)}
+            data-off={arranging && (off || chip.hidden)}
             style={chip.color ? ({ '--chip': chip.color } as React.CSSProperties) : undefined}
-            onClick={editing ? moveLeft : chip.onClick}
-            aria-label={editing ? `${t(`chip_${id}`)} – ${t('move_up')}` : undefined}
+            onClick={arranging ? moveLeft : chip.onClick}
+            aria-label={arranging ? `${t(`chip_${id}`)} – ${t('move_up')}` : undefined}
           >
             <span className='chip-icon'>
               <Icon icon={chip.icon} />
             </span>
-            {editing && chip.hidden ? t(`chip_${id}`) : chip.text}
+            {arranging && chip.hidden ? t(`chip_${id}`) : chip.text}
             {controls(id, off)}
           </StyledChip>
         );

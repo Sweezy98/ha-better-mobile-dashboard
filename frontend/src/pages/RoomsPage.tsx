@@ -4,6 +4,13 @@ import { u } from '../theme/theme';
 import { PageHeader, StyledPage } from '../components/app/PageFrame';
 import RoomCard from '../components/cards/RoomCard';
 import Tile from '../components/tiles/Tile';
+import BetterLightingCard from '../components/tiles/BetterLightingCard';
+import { StyledColumn } from '../components/base/ui';
+import ApplianceTile from '../components/tiles/ApplianceTile';
+import { CoverTile } from '../components/cover/Cover';
+import { useAppliances } from '../hooks/useAppliances';
+import { HOMECONNECT_WS } from '../wall/appliance';
+import { isRoomLight } from '../wall/betterLighting';
 import Icon from '../components/base/Icon';
 import Reading from '../components/cards/Reading';
 import { StyledCard, StyledEmpty, StyledPill, StyledSection, StyledSectionHead } from '../components/base/ui';
@@ -12,7 +19,7 @@ import { useIdList } from '../hooks/useIdList';
 import { useT } from '../lib/i18n';
 import { useLayoutContext } from '../layout/LayoutProvider';
 import { openRoom, useUi } from '../layout/ui';
-import { GROUPS, areaEntities, groupByFloor, isActive, orderedAreas, type Group } from '../lib/entities';
+import { GROUPS, areaEntities, areaIdOf, groupByFloor, isActive, orderedAreas, type Group } from '../lib/entities';
 import { areaIndex } from '../lib/areaIndex';
 import { turn } from '../lib/actions';
 import { pushBack } from '../lib/back';
@@ -35,7 +42,7 @@ const StyledReadings = styled(StyledCard)`
 const RoomList: React.FC = () => {
   const t = useT();
   const { editing } = useUi();
-  const { layout } = useLayoutContext();
+  const { config: layout } = useLayoutContext();
   const hiddenRooms = useMemo(() => new Set(layout.rooms.hidden), [layout.rooms.hidden]);
   const ids = useIdList(hass => orderedAreas(hass, layout.rooms.order, hiddenRooms, editing).map(area => area.area_id));
   const areas = useHassSelector(hass => hass.areas, {});
@@ -99,8 +106,22 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
   const visible = useMemo(() => (editing ? new Set<string>() : hidden), [editing, hidden]);
   const joined = useIdList(hass => {
     const groups = areaEntities(areaId, hass, hass.states, visible, areaId ? areaIndex(hass).get(areaId) : undefined);
-    return GROUPS.flatMap(group => (groups.get(group) ?? []).map(id => `${group}:${id}`));
+    // A Home Connect appliance is one tile of its own, not its dozens of
+    // entities; a Better Lighting room's scene select is on its card.
+    const own = (id: string) => {
+      const platform = hass.entities[id]?.platform;
+      return platform !== HOMECONNECT_WS && !(platform === 'better_lighting' && id.startsWith('select.'));
+    };
+    return GROUPS.flatMap(group => (groups.get(group) ?? []).filter(own).map(id => `${group}:${id}`));
   });
+  const appliances = useAppliances();
+  const roomAppliances = useIdList(hass => appliances.filter(id => areaIdOf(id, hass) === areaId));
+  // Better Lighting's room lights first, as cards of their own.
+  const roomLights = useIdList(hass =>
+    (joined.filter(item => item.startsWith('lights:')).map(item => item.slice(7)) ?? []).filter(id =>
+      isRoomLight(id, hass.states[id]?.attributes)
+    )
+  );
   const byGroup = useMemo(() => {
     const map = new Map<Group, string[]>();
     for (const item of joined) {
@@ -115,7 +136,10 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
   return (
     <StyledPage>
       <PageHeader title={title ?? area?.name ?? t('unassigned')} onBack={onBack} />
-      {!joined.length && <StyledEmpty>{t('room_empty')}</StyledEmpty>}
+      {!joined.length && !roomAppliances.length && <StyledEmpty>{t('room_empty')}</StyledEmpty>}
+      {roomLights.map(id => (
+        <BetterLightingCard key={id} entityId={id} name={area?.name} />
+      ))}
       {GROUPS.filter(group => byGroup.has(group)).map(group => (
         <StyledSection key={group}>
           <StyledSectionHead>
@@ -135,13 +159,26 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
             </StyledReadings>
           ) : (
             <StyledGrid>
-              {(byGroup.get(group) ?? []).map(id => (
-                <Tile key={id} entityId={id} />
-              ))}
+              {(byGroup.get(group) ?? [])
+                .filter(id => !roomLights.includes(id))
+                .map(id => (group === 'covers' ? <CoverTile key={id} entityId={id} /> : <Tile key={id} entityId={id} />))}
             </StyledGrid>
           )}
         </StyledSection>
       ))}
+      {roomAppliances.length > 0 && (
+        <StyledSection>
+          <StyledSectionHead>
+            <Icon icon='mdi:washing-machine' />
+            <h2>{t('appliances')}</h2>
+          </StyledSectionHead>
+          <StyledColumn>
+            {roomAppliances.map(id => (
+              <ApplianceTile key={id} entityId={id} />
+            ))}
+          </StyledColumn>
+        </StyledSection>
+      )}
     </StyledPage>
   );
 };

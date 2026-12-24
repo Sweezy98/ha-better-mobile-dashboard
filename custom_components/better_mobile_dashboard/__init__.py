@@ -13,12 +13,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
+from . import music_assistant
 from .const import DOMAIN
 from .panel import async_remove_panel, async_setup_panel
-from .store import LayoutStore
+from .store import DashboardStore
 from .websocket_api import async_clear_start_pages, async_register_commands
 
-type MobileDashboardConfigEntry = ConfigEntry[LayoutStore]
+type MobileDashboardConfigEntry = ConfigEntry[DashboardStore]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -26,13 +27,14 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # Once per run, not per entry.
     async_register_commands(hass)
+    music_assistant.async_register(hass)
     return True
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: MobileDashboardConfigEntry
 ) -> bool:
-    store = LayoutStore(hass)
+    store = DashboardStore(hass)
     await store.async_load()
     entry.runtime_data = store
     await async_setup_panel(hass)
@@ -54,6 +56,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
     async_remove_panel(hass)
     await async_clear_start_pages(hass)
-    store = LayoutStore(hass)
+    store = DashboardStore(hass)
     await store.async_load()
     await store.async_remove()

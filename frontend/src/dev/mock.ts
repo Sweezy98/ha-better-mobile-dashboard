@@ -5,7 +5,7 @@
  */
 import type { Connection } from 'home-assistant-js-websocket';
 import type { AreaEntry, DeviceEntry, EntityEntry, FloorEntry, Hass, HassEntity } from '../ha/types';
-import { DEFAULT_LAYOUT, type Layout } from '../layout/types';
+import { DEFAULT_CONFIG, DEFAULT_PERSONAL, type Config, type Personal } from '../layout/types';
 
 const now = new Date();
 const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
@@ -39,7 +39,7 @@ function add(
   entity_id: string,
   state: string,
   attributes: HassEntity['attributes'],
-  where: { area?: string; device?: string; platform?: string; key?: string; category?: 'diagnostic' } = {}
+  where: { area?: string; device?: string; platform?: string; key?: string; category?: 'diagnostic' | 'config' } = {}
 ) {
   states[entity_id] = { entity_id, state, attributes, last_changed: ago(Math.round(Math.random() * 300)), last_updated: ago(1) };
   entities[entity_id] = {
@@ -77,6 +77,27 @@ light('bedroom_bedside', 'Bedroom Bedside lamp', 'bedroom', false);
 light('bedroom_ceiling', 'Bedroom Ceiling', 'bedroom', false);
 light('office_desk', 'Office Desk lamp', 'office', true, 230);
 light('hallway', 'Hallway Light', 'hallway', false);
+add(
+  'light.living_room',
+  'on',
+  {
+    friendly_name: 'Living room',
+    bl_room_id: '01JMOCK',
+    brightness: 170,
+    supported_color_modes: ['color_temp'],
+    bl_adaptive: false,
+    bl_presence: true,
+    bl_held_by_hand: true,
+    bl_off_at: new Date(now.getTime() + 8 * 60_000).toISOString(),
+  },
+  { area: 'living_room', device: 'bl_living', platform: 'better_lighting' }
+);
+add(
+  'select.living_room_scene',
+  'Relax',
+  { friendly_name: 'Living room Scene', options: ['Bright', 'Relax', 'Romance', 'TV', 'Night'] },
+  { area: 'living_room', device: 'bl_living', platform: 'better_lighting' }
+);
 add('switch.coffee_machine', 'on', { friendly_name: 'Kitchen Coffee machine', device_class: 'outlet' }, { area: 'kitchen' });
 add('fan.bedroom', 'off', { friendly_name: 'Bedroom Ceiling fan', percentage: 0, percentage_step: 33 }, { area: 'bedroom' });
 
@@ -206,10 +227,15 @@ add(
     humidity: 81,
     wind_speed: 12,
     wind_speed_unit: 'km/h',
-    supported_features: 1,
+    supported_features: 3,
+    pressure: 1013,
+    pressure_unit: 'hPa',
+    wind_bearing: 240,
+    uv_index: 1,
   },
   {}
 );
+add('weather.left_unset', 'unknown', { friendly_name: 'Strassgang' }, {});
 add('sun.sun', 'above_horizon', { friendly_name: 'Sun' }, {});
 add('person.jakob', 'home', { friendly_name: 'Jakob' }, {});
 add('person.anna', 'not_home', { friendly_name: 'Anna' }, {});
@@ -217,7 +243,49 @@ add(
   'update.home_assistant_core',
   'on',
   { friendly_name: 'Home Assistant Core', title: 'Home Assistant Core', installed_version: '2026.12.1', latest_version: '2026.12.2' },
+  { category: 'config' }
+);
+add(
+  'sensor.outside_temperature',
+  '3.4',
+  { friendly_name: 'Outside Temperature', device_class: 'temperature', unit_of_measurement: '°C' },
   {}
+);
+add('sensor.outside_humidity', '86', { friendly_name: 'Outside Humidity', device_class: 'humidity', unit_of_measurement: '%' }, {});
+add('sensor.next_waste', 'Morgen', { friendly_name: 'Next Bio waste', icon: 'mdi:delete-empty' }, {});
+add('binary_sensor.garage_door', 'on', { friendly_name: 'Garage door', device_class: 'garage_door' }, { area: 'hallway' });
+add('sensor.balcony_door', 'tilted', { friendly_name: 'Balcony door', icon: 'mdi:door' }, { area: 'living_room' });
+add('sensor.home_to_work', '23', { friendly_name: 'Home to work', unit_of_measurement: 'min', device_class: 'duration' }, {});
+add('switch.zigbee2mqtt_bridge_permit_join', 'off', { friendly_name: 'Zigbee2MQTT Bridge Permit join' }, {});
+add(
+  'sensor.dishwasher_operation_state',
+  'run',
+  { friendly_name: 'Dishwasher Operation state' },
+  { area: 'kitchen', device: 'dishwasher', platform: 'homeconnect_ws', key: 'sensor_operation_state' }
+);
+add(
+  'sensor.dishwasher_progress',
+  '42',
+  { friendly_name: 'Dishwasher Program progress', unit_of_measurement: '%' },
+  { area: 'kitchen', device: 'dishwasher', platform: 'homeconnect_ws', key: 'sensor_program_progress' }
+);
+add(
+  'sensor.dishwasher_remaining',
+  '75',
+  { friendly_name: 'Dishwasher Remaining', unit_of_measurement: 'min' },
+  { area: 'kitchen', device: 'dishwasher', platform: 'homeconnect_ws', key: 'sensor_remaining_program_time' }
+);
+add(
+  'sensor.dishwasher_active_program',
+  'dishcare_dishwasher_program_eco50',
+  { friendly_name: 'Dishwasher Active program' },
+  { area: 'kitchen', device: 'dishwasher', platform: 'homeconnect_ws', key: 'sensor_active_program' }
+);
+add(
+  'sensor.dishwasher_phase',
+  'dishcare_dishwasher_event_main_wash',
+  { friendly_name: 'Dishwasher Phase' },
+  { area: 'kitchen', device: 'dishwasher', platform: 'homeconnect_ws', key: 'sensor_program_phase' }
 );
 add('update.zigbee2mqtt', 'off', { friendly_name: 'Zigbee2MQTT', installed_version: '2.7.0', latest_version: '2.7.0' }, {});
 add(
@@ -286,15 +354,26 @@ function formatEntityState(entity: HassEntity, state = entity.state): string {
   return LABELS[state] ?? state;
 }
 
-let layout: Layout = {
-  ...DEFAULT_LAYOUT,
+let config: Config = {
+  ...DEFAULT_CONFIG,
   home: {
-    ...DEFAULT_LAYOUT.home,
-    favorites: ['light.living_room_floor_lamp', 'cover.living_room_blinds', 'climate.bedroom', 'lock.back_door'],
-    quick_actions: ['scene.good_morning', 'scene.movie_night', 'script.leave_home', 'input_boolean.guest_mode'],
+    ...DEFAULT_CONFIG.home,
+    outside: ['sensor.outside_temperature', 'sensor.outside_humidity'],
+    status: [
+      { entity: 'input_boolean.guest_mode', name: '', icon: 'mdi:account-group', when: 'on', days: 2, color: 'purple' },
+      { entity: 'sensor.next_waste', name: 'Bio', icon: 'mdi:trash-can', when: 'soon', days: 2, color: 'green' },
+      { entity: 'binary_sensor.garage_door', name: '', icon: '', when: 'on', days: 2, color: 'orange' },
+    ],
+    travel: { ...DEFAULT_CONFIG.home.travel, entity: 'sensor.home_to_work', name: 'To work' },
   },
 };
+let personal: Personal = {
+  ...DEFAULT_PERSONAL,
+  favorites: ['light.living_room_floor_lamp', 'cover.living_room_blinds', 'climate.bedroom', 'lock.back_door'],
+  quick_actions: ['scene.good_morning', 'scene.movie_night', 'script.leave_home', 'input_boolean.guest_mode'],
+};
 let custom = false;
+const view = () => ({ config, personal, custom, is_admin: new URLSearchParams(location.search).get('user') !== 'guest' });
 
 type Listener = (message: unknown) => void;
 const layoutListeners = new Set<Listener>();
@@ -366,7 +445,7 @@ const connection = {
   subscribeMessage: (callback: Listener, message: { type: string }) => {
     if (message.type === 'better_mobile_dashboard/subscribe') {
       layoutListeners.add(callback);
-      callback({ layout, custom, is_admin: true });
+      callback(view());
       return Promise.resolve(() => layoutListeners.delete(callback));
     }
     if (message.type === 'persistent_notification/subscribe') {
@@ -382,7 +461,31 @@ const connection = {
         },
       });
     }
-    if (message.type === 'weather/subscribe_forecast') {
+    if (message.type === 'weather/subscribe_forecast' && (message as { forecast_type?: string }).forecast_type === 'hourly') {
+      const hours = [
+        'cloudy',
+        'cloudy',
+        'partlycloudy',
+        'rainy',
+        'rainy',
+        'cloudy',
+        'partlycloudy',
+        'clear-night',
+        'clear-night',
+        'cloudy',
+        'cloudy',
+        'fog',
+      ];
+      const start = Math.floor(now.getTime() / 3_600_000) * 3_600_000;
+      callback({
+        forecast: hours.map((condition, hour) => ({
+          datetime: new Date(start + hour * 3_600_000).toISOString(),
+          condition,
+          temperature: 4 + Math.round(Math.sin(hour / 3) * 3),
+          precipitation_probability: condition === 'rainy' ? 60 : 0,
+        })),
+      });
+    } else if (message.type === 'weather/subscribe_forecast') {
       const conditions = ['partlycloudy', 'rainy', 'cloudy', 'sunny', 'snowy', 'sunny', 'cloudy'];
       callback({
         forecast: conditions.map((condition, day) => ({
@@ -415,15 +518,18 @@ export function createMockHass(listener: (hass: Hass) => void): Hass {
       switch (message.type) {
         case 'history/history_during_period':
           return Promise.resolve(history(message.entity_ids as string[]) as T);
-        case 'better_mobile_dashboard/save':
-          if (!message.default) {
-            layout = message.layout as Layout;
-            custom = true;
-          }
-          layoutListeners.forEach(callback => callback({ layout, custom, is_admin: true }));
-          return Promise.resolve({ layout } as T);
-        case 'better_mobile_dashboard/reset':
+        case 'better_mobile_dashboard/save_personal':
+          personal = message.personal as Personal;
+          custom = true;
+          layoutListeners.forEach(callback => callback(view()));
+          return Promise.resolve({ personal } as T);
+        case 'better_mobile_dashboard/save_config':
+          config = message.config as Config;
+          layoutListeners.forEach(callback => callback(view()));
+          return Promise.resolve({ config } as T);
+        case 'better_mobile_dashboard/reset_personal':
           custom = false;
+          layoutListeners.forEach(callback => callback(view()));
           return Promise.resolve({ reset: true } as T);
         case 'better_mobile_dashboard/version':
           return Promise.resolve({ app: 'dev', version: '0.1.0' } as T);

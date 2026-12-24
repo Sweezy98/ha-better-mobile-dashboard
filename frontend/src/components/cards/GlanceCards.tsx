@@ -7,7 +7,8 @@ import { useHistory } from '../../hooks/useHistory';
 import { useForecast } from '../../hooks/useForecast';
 import Sparkline from '../base/Sparkline';
 import { formatNumber, formatState, toNumber } from '../../lib/format';
-import { weatherIconUrl } from '../../lib/weather';
+import { conditionLabel, isDarkAt, weatherIconUrl } from '../../lib/weather';
+import { outsideTemperature } from '../weather/outside';
 import { areaIdOf } from '../../lib/entities';
 import { openEntity, openSheet } from '../../layout/ui';
 import theme from '../../theme/theme';
@@ -16,8 +17,8 @@ const StyledGlance = styled.button`
   ${card}
   ${pressable}
   position: relative;
-  width: min(${u(23)}, 74vw);
-  height: ${u(11.5)};
+  width: 100%;
+  height: ${u(10)};
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -113,29 +114,148 @@ export const SensorGlance: React.FC<{ entityId: string }> = memo(({ entityId }) 
   );
 });
 
-/** The weather now, with today's high and low. */
-export const WeatherGlance: React.FC<{ entityId: string }> = memo(({ entityId }) => {
+const StyledWeather = styled.button`
+  ${card}
+  ${pressable}
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: ${u(1)};
+  padding: ${u(1.2)} ${u(1.3)};
+  text-align: left;
+  overflow: hidden;
+
+  .now-icon {
+    grid-row: 1;
+    width: ${u(6.4)};
+    height: ${u(6.4)};
+    margin: ${u(-0.6)} 0 ${u(-0.4)} ${u(-0.5)};
+  }
+
+  .now {
+    grid-row: 1;
+    min-width: 0;
+    align-self: center;
+  }
+
+  .reading {
+    display: flex;
+    align-items: baseline;
+    gap: ${u(0.8)};
+  }
+
+  .number {
+    font-size: ${u(3)};
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .range {
+    font-size: ${u(1.05)};
+    color: ${({ theme }) => theme.text.secondary};
+    white-space: nowrap;
+  }
+
+  .condition {
+    margin-top: ${u(0.35)};
+    font-size: ${u(1.05)};
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The next hours, under now: the shape of the day at a glance. */
+  .hours {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin-top: ${u(1)};
+    padding-top: ${u(0.8)};
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .hour {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: ${u(0.1)};
+    font-size: ${u(0.9)};
+  }
+
+  .hour .time {
+    color: ${({ theme }) => theme.text.secondary};
+  }
+
+  .hour img {
+    width: ${u(2.4)};
+    height: ${u(2.4)};
+  }
+
+  .hour .temp {
+    font-weight: 600;
+  }
+
+  .hour .rain {
+    min-height: 1.2em;
+    font-size: ${u(0.78)};
+    color: ${({ theme }) => theme.colors.temperature};
+  }
+`;
+
+/**
+ * The weather, wide: now -- the house's own outside temperature where there
+ * is one, the provider's sky and today's range -- and the next six hours.
+ * Tapped, the weather sheet with the forecast.
+ */
+export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = memo(({ entityId, outside }) => {
   const entity = useEntity(entityId);
   const language = useLanguage();
   const night = useHassSelector(hass => hass.states['sun.sun']?.state === 'below_horizon', false);
-  const forecast = useForecast(entityId);
+  const own = useHassSelector(hass => outsideTemperature(hass.states, outside), null);
+  const daily = useForecast(entityId, 'daily');
+  const hourly = useForecast(entityId, 'hourly');
+  const sun = useEntity('sun.sun');
+  const now = Date.now();
   if (!entity) return null;
-  const temperature = toNumber(entity.attributes.temperature);
-  const unit = (entity.attributes.temperature_unit as string | undefined) ?? '°';
-  const today = forecast?.[0];
+  const temperature = own ?? toNumber(entity.attributes.temperature);
+  const today = daily?.[0];
+  const hours = (hourly ?? []).filter(entry => Date.parse(entry.datetime) > now - 1_800_000).slice(0, 6);
+  const dark = (time: string) =>
+    isDarkAt(Date.parse(time), sun?.attributes.next_rising as string | undefined, sun?.attributes.next_setting as string | undefined) ===
+    true;
   return (
-    <StyledGlance type='button' onClick={() => openSheet({ kind: 'weather', entityId })}>
-      <img className='weather-icon' src={weatherIconUrl(entity.state, night)} alt='' />
-      <span className='value'>
-        <span className='number'>{temperature === null ? '–' : formatNumber(temperature, language, 1)}</span>
-        <span className='unit'>{unit}</span>
+    <StyledWeather type='button' onClick={() => openSheet({ kind: 'weather', entityId })}>
+      <img className='now-icon' src={weatherIconUrl(entity.state, night)} alt='' />
+      <span className='now'>
+        <span className='reading'>
+          <span className='number'>{temperature === null ? '–' : `${formatNumber(temperature, language, 1)}°`}</span>
+          {today && today.temperature !== undefined && (
+            <span className='range'>
+              ↑ {formatNumber(today.temperature, language, 0)}°
+              {today.templow !== undefined ? `  ↓ ${formatNumber(today.templow, language, 0)}°` : ''}
+            </span>
+          )}
+        </span>
+        <span className='condition' style={{ display: 'block' }}>
+          {conditionLabel(entity.state, language)}
+        </span>
       </span>
-      <span className='condition'>{formatState(getHass(), entity)}</span>
-      <span className='sub'>
-        {today && today.temperature !== undefined
-          ? `↑ ${formatNumber(today.temperature, language, 0)}° ${today.templow !== undefined ? ` ↓ ${formatNumber(today.templow, language, 0)}°` : ''}`
-          : (entity.attributes.friendly_name as string)}
-      </span>
-    </StyledGlance>
+      {hours.length >= 3 && (
+        <span className='hours'>
+          {hours.map(entry => (
+            <span className='hour' key={entry.datetime}>
+              <span className='time'>{new Intl.DateTimeFormat(language, { hour: '2-digit' }).format(new Date(entry.datetime))}</span>
+              <img src={weatherIconUrl(entry.condition, dark(entry.datetime))} alt='' />
+              <span className='temp'>{entry.temperature === undefined ? '–' : `${formatNumber(entry.temperature, language, 0)}°`}</span>
+              <span className='rain'>{entry.precipitation_probability ? `${entry.precipitation_probability}%` : ''}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </StyledWeather>
   );
 });

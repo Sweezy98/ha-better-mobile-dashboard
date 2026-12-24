@@ -83,7 +83,7 @@ export interface Hass {
   user?: HassUser;
   language: string;
   locale?: { language: string; time_format?: string };
-  config: { unit_system: { temperature: string }; time_zone?: string; location_name?: string };
+  config: { unit_system: { temperature: string }; time_zone?: string; location_name?: string; latitude?: number; longitude?: number };
   connection: Connection;
   callService(domain: string, service: string, data?: Record<string, unknown>, target?: Record<string, unknown>): Promise<unknown>;
   callWS<T>(message: MessageBase): Promise<T>;

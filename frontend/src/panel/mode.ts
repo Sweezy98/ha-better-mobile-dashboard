@@ -19,3 +19,24 @@ export function useNarrow(): boolean {
     () => narrow
   );
 }
+
+/** Which of the integration's two panels shows the app: the dashboard, or its editor (admins only). */
+export type PanelMode = 'dashboard' | 'editor';
+let mode: PanelMode = 'dashboard';
+const modeListeners = new Set<() => void>();
+
+export function setPanelMode(value: PanelMode): void {
+  if (value === mode) return;
+  mode = value;
+  modeListeners.forEach(listener => listener());
+}
+
+export function usePanelMode(): PanelMode {
+  return useSyncExternalStore(
+    listener => {
+      modeListeners.add(listener);
+      return () => modeListeners.delete(listener);
+    },
+    () => mode
+  );
+}

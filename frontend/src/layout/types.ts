@@ -1,22 +1,57 @@
 /**
- * A user's layout, as the integration stores it.
+ * What the integration stores: the house's config, set up by an admin in
+ * the editor, and each user's own choices, arranged on their phone.
  *
  * Mirrors `custom_components/better_mobile_dashboard/model.py`, which is the
  * authority: it fills every default, so every field here is present. A field
  * added here must be added there first, or the backend drops it on save.
  */
-export const PAGES = ['home', 'rooms', 'climate', 'security', 'media', 'intercom', 'system'] as const;
+export const PAGES = ['home', 'rooms', 'climate', 'security', 'media', 'intercom', 'energy', 'system'] as const;
 export type PageId = (typeof PAGES)[number];
 
-export const HOME_SECTIONS = ['glance', 'quick_actions', 'favorites', 'active', 'rooms'] as const;
+export const HOME_SECTIONS = ['glance', 'travel', 'quick_actions', 'favorites', 'appliances'] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
-export const CHIPS = ['people', 'alarm', 'openings', 'lights', 'media', 'climate', 'updates', 'batteries', 'notifications'] as const;
+export const CHIPS = ['people', 'alarm', 'openings', 'lights', 'media', 'updates', 'batteries', 'notifications'] as const;
 export type ChipId = (typeof CHIPS)[number];
 
-export const MAX_NAV_PAGES = 5;
+/**
+ * A badge above the chips: a mode while it is on, a door while it is open,
+ * the next bin collection while it is near. Empty name and icon for its own.
+ */
+export interface StatusBadge {
+  entity: string;
+  name: string;
+  icon: string;
+  when: 'on' | 'always' | 'soon';
+  /** For `soon`: shown while what it counts down to is at most this many days away. */
+  days: number;
+  /** One of Home Assistant's colour names; empty for the dashboard's own. */
+  color: string;
+}
 
-export interface Layout {
+/** A home cinema: its main player, and the wall dashboard's media tile options. */
+export interface Cinema {
+  entity: string;
+  name: string;
+  options: Record<string, unknown>;
+}
+
+export interface Travel {
+  entity: string;
+  name: string;
+  map_url: string;
+  maps_api_key: string;
+  work_zone: string;
+  work_address: string;
+}
+
+export interface RoomLighting {
+  hidden_scenes: string[];
+  button: string;
+}
+
+export interface Config {
   pages: PageId[];
   hidden_pages: PageId[];
   home: {
@@ -24,26 +59,44 @@ export interface Layout {
     hidden_sections: HomeSection[];
     chips: ChipId[];
     hidden_chips: ChipId[];
-    glance: string[];
+    status: StatusBadge[];
+    weather: string;
+    outside: string[];
+    travel: Travel;
+    /** What a user who never changed theirs starts with. */
     quick_actions: string[];
     favorites: string[];
   };
-  rooms: { order: string[]; hidden: string[] };
+  rooms: { order: string[]; hidden: string[]; lighting: Record<string, RoomLighting> };
   hidden_entities: string[];
+  openings: string[];
+  climate: { entities: string[] };
+  security: { cameras: string[]; locks: string[] };
+  media: { players: string[]; music_assistant: string; cinemas: Cinema[] };
   intercom: { cameras: string[]; doors: string[] };
-  system: { stats: string[] };
+  energy: { power: string[]; energy: string[]; water: string[] };
+  appliances: string[];
+  system: { stats: string[]; zigbee: string[] };
   battery_threshold: number;
   confirm_unlock: boolean;
 }
 
+export interface Personal {
+  quick_actions: string[];
+  favorites: string[];
+  background: { image: string; dim: number; blur: number };
+}
+
 /** What `better_mobile_dashboard/subscribe` pushes. */
-export interface LayoutView {
-  layout: Layout;
+export interface DashboardView {
+  config: Config;
+  personal: Personal;
+  /** Whether `personal` is the user's own, rather than the admin's start. */
   custom: boolean;
   is_admin: boolean;
 }
 
-export const DEFAULT_LAYOUT: Layout = {
+export const DEFAULT_CONFIG: Config = {
   pages: [...PAGES],
   hidden_pages: [],
   home: {
@@ -51,14 +104,29 @@ export const DEFAULT_LAYOUT: Layout = {
     hidden_sections: [],
     chips: [...CHIPS],
     hidden_chips: [],
-    glance: [],
+    status: [],
+    weather: '',
+    outside: [],
+    travel: { entity: '', name: '', map_url: '', maps_api_key: '', work_zone: '', work_address: '' },
     quick_actions: [],
     favorites: [],
   },
-  rooms: { order: [], hidden: [] },
+  rooms: { order: [], hidden: [], lighting: {} },
   hidden_entities: [],
+  openings: [],
+  climate: { entities: [] },
+  security: { cameras: [], locks: [] },
+  media: { players: [], music_assistant: '', cinemas: [] },
   intercom: { cameras: [], doors: [] },
-  system: { stats: [] },
+  energy: { power: [], energy: [], water: [] },
+  appliances: [],
+  system: { stats: [], zigbee: [] },
   battery_threshold: 20,
   confirm_unlock: true,
+};
+
+export const DEFAULT_PERSONAL: Personal = {
+  quick_actions: [],
+  favorites: [],
+  background: { image: '', dim: 0.8, blur: 0 },
 };

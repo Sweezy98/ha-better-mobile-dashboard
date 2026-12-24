@@ -651,27 +651,41 @@ this dashboard grows to show those devices.
 
 ## 13. This repository (Better Mobile Dashboard)
 
-A dashboard for the phone in the hand: one React panel, `better-mobile-dashboard`,
-shared design with Better Wall Dashboard, but **no shared code** — the mobile case
-has different requirements (one column, thumb reach, sheets, per-user layouts,
-everything found by itself), so it was written fresh. Keep it that way: borrow a
-lesson or a token from the wall dashboard, never a component.
+A dashboard for the phone in the hand: one React app in two panels --
+`better-mobile-dashboard` for everyone, `better-mobile-dashboard-editor` for admins
+(told apart by `panel.config.mode`) -- with Better Wall Dashboard's design. Its
+**components are written for the phone** (one column, thumb reach, sheets); the
+wall dashboard's **pure rules are copied** into `frontend/src/wall/` with their
+tests (openings, Better Lighting, Home Connect, Adaptive Cover Pro, Music
+Assistant, the home cinema, lightning, the moon, travel), so both dashboards read
+the same integrations the same way. Fix one there, copy it here, and back; never
+import a wall component.
 
 ### Shape
 
 - **Backend** (`custom_components/better_mobile_dashboard/`): a `Store` with one
-  `default` layout and one layout per user (`model.py` is pure and the authority on
-  what may be stored), five websocket commands (`subscribe`, `save`, `reset`,
-  `start_page`, `version`), and the panel. It creates no entities.
+  `config` for the house (set in the editor, admins only) and each user's
+  `personal` choices -- favourites, quick actions, background -- (`model.py` is pure
+  and the authority on what may be stored; it migrates 0.1's per-user layouts),
+  websocket commands `subscribe`, `save_personal`, `reset_personal`, `save_config`
+  (`require_admin`), `start_page`, `version`, Music Assistant's (`music_assistant.py`:
+  players, queue, images, command, entry -- the wall dashboard's, without party mode),
+  and the two panels. It creates no entities.
 - **Frontend** (`frontend/`): React 19 + TypeScript + styled-components, built by
   Vite into `custom_components/better_mobile_dashboard/frontend/` and **committed**.
   No ha-component-kit: the panel renders from the `hass` object Home Assistant hands
   it (see below).
-- **A layout records only what the user changed** — page order, hidden pages,
-  rooms, chips and blocks, pins (favorites, quick actions, glance), hidden entities.
+- **The config records only what the admin changed** — page order, hidden pages,
+  rooms, chips and blocks, status badges, the weather, openings, players, hidden
+  entities; an empty list means "found by itself".
   What there is to show is discovered at runtime from areas, floors, devices and
   entities (`lib/entities.ts`). A device added tomorrow appears without anyone
   editing anything. Do not add a field that stores a list of what is *there*.
+- **Who changes what**: on the phone, everybody their own favourites, quick actions
+  and background; an admin also the house's arrangement (edit mode calls
+  `updateConfig`, null for others). The editor draws the real `Shell` in a phone
+  frame through `PreviewProvider`, so a change in the preview is a change of the
+  draft.
 - `frontend/src/layout/types.ts` mirrors `model.py`. **A field goes into `model.py`
   first**, or the backend drops it on the next save. Every stored key is forever
   (section 3).

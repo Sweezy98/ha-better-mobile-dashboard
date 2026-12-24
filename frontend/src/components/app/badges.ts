@@ -1,7 +1,8 @@
 import { useHassSelector } from '../../ha/store';
 import type { Hass } from '../../ha/types';
-import type { Layout, PageId } from '../../layout/types';
-import { domainOf, isListed, isOpen, isOpening } from '../../lib/entities';
+import type { Config, PageId } from '../../layout/types';
+import { domainOf } from '../../lib/entities';
+import { openIds } from '../../lib/openings';
 import theme from '../../theme/theme';
 
 /**
@@ -9,7 +10,7 @@ import theme from '../../theme/theme';
  * open, the alarm going, an update waiting. Worked out as one string so the
  * bar re-renders only when a dot comes or goes.
  */
-function badges(hass: Hass, hidden: ReadonlySet<string>): string {
+function badges(hass: Hass, config: Config, hidden: ReadonlySet<string>): string {
   let security = '';
   let system = '';
   let intercom = '';
@@ -18,17 +19,18 @@ function badges(hass: Hass, hidden: ReadonlySet<string>): string {
     const entity = hass.states[id];
     const domain = domainOf(id);
     if (domain === 'alarm_control_panel' && entity.state === 'triggered') security = theme.colors.alert;
-    else if (!security && isOpening(entity) && isOpen(entity) && isListed(id, hass, hass.states, hidden)) security = theme.colors.warm;
-    else if (domain === 'update' && entity.state === 'on' && hass.user?.is_admin) system = theme.colors.accent;
+    else if (domain === 'update' && entity.state === 'on' && hass.user?.is_admin && !hass.entities[id]?.hidden)
+      system = theme.colors.accent;
     else if (domain === 'event' && entity.attributes.device_class === 'doorbell' && now - Date.parse(entity.state) < 5 * 60_000)
       intercom = theme.colors.alert;
   }
+  if (!security && openIds(hass, config, hidden).length) security = theme.colors.warm;
   return [security, system, intercom].join(',');
 }
 
-export function usePageBadges(layout: Layout): Partial<Record<PageId, string>> {
-  const hidden = new Set(layout.hidden_entities);
-  const joined = useHassSelector(hass => badges(hass, hidden), ',,');
+export function usePageBadges(config: Config): Partial<Record<PageId, string>> {
+  const hidden = new Set(config.hidden_entities);
+  const joined = useHassSelector(hass => badges(hass, config, hidden), ',,');
   const [security, system, intercom] = joined.split(',');
   return { security, system, intercom };
 }

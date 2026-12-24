@@ -37,50 +37,63 @@ app never presses a tile behind the bar.
 
 ### Home
 
-- **A greeting** by the time of day, and **status chips** that each appear only while they have
-  something to say: who is home (with their pictures), the alarm's state, open windows and doors
-  (or *All closed*), lights on, what is playing, rooms heating, updates waiting (admins), low
-  batteries, new notifications. Each opens what it is about.
-- **At a glance**: the weather — animated icon, temperature, today's high and low, the forecast
-  behind a tap — and your rooms' temperatures, each with its last day drawn under it. Found by
-  itself, or the sensors you choose.
-- **Quick actions**: scenes, scripts and modes as a row of big round-cornered buttons.
-- **Favorites**: anything you starred, as tiles.
-- **Active now**: every light on, everything playing, open, heating or running, house-wide — with
-  **All off** for the lights.
-- **Rooms**: a strip of room cards to jump into.
+- **A greeting** by the time of day, **status badges** (away or guest mode, Zigbee joining, the
+  garage door while it is open, the next bin collection or chimney sweep while it is near) and
+  **chips** that each appear only while they have something to say: who is home (only those
+  who are), the alarm, what is open, lights on, what plays, updates, low batteries,
+  notifications.
+- **At a glance**: the weather — animated icon, your own outside temperature, today's range and
+  the next six hours — and your outside sensors. Tap it for the full forecast, the barometer,
+  the moon and the lightning detector (Blitzortung), as on the wall dashboard.
+- **Way to work**: minutes to work from a travel-time sensor; tap for the route on Google Maps.
+- **Quick actions** and **Favorites**: each user's own, set on their phone.
+- **Appliances**: the dishwasher, washer and dryer (Home Connect) while they run or are done.
 
 ### Rooms
 
 Every area, under its floor, top floor first. A room's card shows its temperature and humidity
 and badges for lights on, windows open, music playing, heating and motion. Inside a room its
-devices come grouped — lights (with **All on / All off**), climate, covers, media, switches,
+devices come grouped — a **Better Lighting** room first, as on the wall dashboard (brightness,
+scenes, presence, night, by hand, the countdown, back to adaptive), lights (with **All on / All
+off**), climate, covers (with what **Adaptive Cover Pro** is doing and *back to automatic*),
+**Home Connect** appliances, media, switches,
 security, appliances, scenes, cameras, the rest — and its readings as a list. Names lose the
 room's name in front: *Ceiling light*, not *Living room ceiling light*. Devices without an area
 are left out; the phone's own sensors have no place on the house's dashboard.
 
 ### Climate
 
-Every thermostat as a card: the target large between **−** and **+** (taps gather for a moment
-and go as one change), the room's temperature, what it is doing, and its modes. Under them every
-room's temperature and humidity with the last day as a curve, then humidifiers, water heaters and
-fans.
+Heating and cooling: every thermostat as a card — the target large between **−** and **+**
+(taps gather for a moment and go as one change), what it is doing, and its modes — then
+humidifiers and water heaters. The rooms' temperatures are in the rooms.
 
 ### Security
 
 The **alarm** with arm home / away / night / vacation and disarm — with a keypad where the panel
 wants a code. **Locks**. **Windows and doors**, the open ones first, garage doors and gates among
-them. **Cameras** as stills that refresh every few seconds while you look (a tap opens Home
-Assistant's live view), and **motion** with when it last moved.
+them, as the editor sets them (a balcony door's own sensor counts too; a washer's door does
+not). **Cameras** as stills that refresh every few seconds while you look — the intercom's are on
+its own page.
 
 ### Media
+
+The home cinema as the wall dashboard has it (apps and inputs, volume in dB, devices,
+subwoofers, sound modes), Music Assistant with its queue, library and search, and every other
+player.
+
 
 Players that are on, as cards: the cover art behind, title and artist, previous / play / next,
 power and volume. Those that are off as tiles underneath.
 
+### Energy
+
+Power now with the last hours drawn under it, today's energy and water, and the devices that
+used the most today — from Home Assistant's energy dashboard, or the meters you choose.
+
 ### Intercom
 
-Each doorbell: its camera, **when it last rang**, and a button per door. Doorbells are found by
+Each doorbell: its camera — tap it for the live picture, with the camera switch inside it —
+**when it last rang**, a button per door, and **do not disturb**. Doorbells are found by
 themselves — a doorbell event, or a camera with a lock or door-opener button on the same device,
 [Fermax Blue]'s intercoms among them.
 
@@ -88,7 +101,8 @@ themselves — a doorbell event, or a camera with a lock or door-opener button o
 
 Notifications to read and dismiss, **updates** to install (admins), **batteries** at or under
 your threshold — the emptiest first, also those integrations file as diagnostics — System
-Monitor's processor, memory and disk, who is where, and the dashboard's own settings: customise,
+Monitor's processor, memory and disk, **letting Zigbee devices join** (admins), and the
+dashboard's own settings: your background,
 **open on start** (see below), reload, and restarting Home Assistant (admins, on a second tap).
 
 ## Tiles and details
@@ -100,7 +114,7 @@ from the bottom:
 - a light's on/off, brightness, colour temperature and colours; a cover's open / stop / close and
   position; a fan's speed; a lock; options and numbers; a vacuum's start, pause and dock; a
   sensor's last day as a graph; a thermostat, player, alarm or camera as its full card;
-- **Favorite**, **Add to quick actions**, **Add to at a glance**, **Hide** — and **More details**,
+- **Favorite**, **Add to quick actions**, **Hide** (admins) — and **More details**,
   which opens Home Assistant's own dialog with history, settings and every attribute.
 
 Dimmable lights carry their brightness as a bar to drag right on the tile; the value is sent
@@ -115,19 +129,17 @@ which also leaves a room.
 
 ## Making it yours
 
-Tap the **pencil** at the top of a page:
+**For the whole house, in the editor.** Admins get a second panel, *Mobile editor*: pages and
+their order in the bar, the home page's blocks, status badges and chips, the weather and the
+outside sensors, the way to work, rooms and Better Lighting's scenes, what counts as an opening
+(a balcony door's own sensor too), cameras, the home cinema, Music Assistant, appliances,
+energy meters, the system's readings and Zigbee — beside a phone that shows every change before
+it is saved. **Import from wall dashboard** carries over what Better Wall Dashboard already
+knows. Admins can also arrange the house on the phone itself, with the pencil.
 
-- Home's blocks get arrows and an eye: move them, hide them.
-- Every tile gets a **star** (favorite) and an **eye** (hide).
-- Room cards get arrows and an eye.
-- Chips: tap to move one left, the eye to hide it.
-
-**Customize** (in the bar while editing, or on the System page) has everything in one list:
-the pages and which of them are in the bar, Home's blocks, the chips, the rooms' order, the
-devices you hid (to bring them back), the battery threshold, the second tap for doors, **Back to
-the default layout**, and — for admins — **Use as default for everyone**.
-
-Every change is saved within a second, for you, and reaches your other devices at once.
+**For yourself, on your phone.** Favorites and quick actions (the pencil, the star on any tile,
+or the + beside each), and the background picture — from Home Assistant's media library, darker
+or blurred as you like — under *System → Settings*.
 
 ## Installation
 

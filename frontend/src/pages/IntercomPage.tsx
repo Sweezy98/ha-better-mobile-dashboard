@@ -1,7 +1,7 @@
 import styled from 'styled-components';
 import { u } from '../theme/theme';
 import { PageHeader, StyledPage } from '../components/app/PageFrame';
-import CameraCard from '../components/cards/CameraCard';
+import { IntercomCamera, IntercomSwitches, useIntercom } from '../components/cards/IntercomCamera';
 import DoorButton from '../components/cards/DoorButton';
 import Icon from '../components/base/Icon';
 import { StyledEmpty, StyledSection, StyledSectionHead } from '../components/base/ui';
@@ -59,7 +59,7 @@ const DoorbellView: React.FC<{ doorbell: Doorbell }> = ({ doorbell }) => (
       </StyledSectionHead>
     )}
     {doorbell.cameras.map(id => (
-      <CameraCard key={id} entityId={id} refresh={5} />
+      <IntercomCamera key={id} entityId={id} />
     ))}
     {doorbell.doors.length > 0 && (
       <StyledDoors>
@@ -68,8 +68,14 @@ const DoorbellView: React.FC<{ doorbell: Doorbell }> = ({ doorbell }) => (
         ))}
       </StyledDoors>
     )}
+    {doorbell.cameras[0] && <Switches cameraId={doorbell.cameras[0]} />}
   </StyledSection>
 );
+
+const Switches: React.FC<{ cameraId: string }> = ({ cameraId }) => {
+  const entities = useIntercom(cameraId);
+  return entities ? <IntercomSwitches entities={entities} /> : null;
+};
 
 /**
  * Who is at the door, and the button that lets them in. Doorbells are found
@@ -78,7 +84,7 @@ const DoorbellView: React.FC<{ doorbell: Doorbell }> = ({ doorbell }) => (
  */
 const IntercomPage: React.FC = () => {
   const t = useT();
-  const { layout } = useLayoutContext();
+  const { config: layout } = useLayoutContext();
   const key = useHassSelector(
     hass => JSON.stringify(findDoorbells(hass, hass.states, layout.intercom.cameras, layout.intercom.doors)),
     '[]'

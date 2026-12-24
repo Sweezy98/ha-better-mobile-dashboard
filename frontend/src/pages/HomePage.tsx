@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import styled from 'styled-components';
 import { u } from '../theme/theme';
 import { card, pressable } from '../theme/glass';
@@ -6,9 +5,14 @@ import { PageHeader, StyledPage } from '../components/app/PageFrame';
 import Chips from '../components/app/Chips';
 import Icon from '../components/base/Icon';
 import Tile, { onColorOf } from '../components/tiles/Tile';
-import RoomCard from '../components/cards/RoomCard';
+import { TravelCard } from '../components/travel/Travel';
+import { CoverTile } from '../components/cover/Cover';
+import { StyledColumn } from '../components/base/ui';
+import ApplianceTile, { applianceWorthShowing } from '../components/tiles/ApplianceTile';
+import { useAppliances } from '../hooks/useAppliances';
+import { outsideTemperatureId, pickWeather } from '../components/weather/outside';
 import { SensorGlance, WeatherGlance } from '../components/cards/GlanceCards';
-import { StyledEmpty, StyledPill, StyledScroller, StyledSection, StyledSectionHead, StyledTileGrid } from '../components/base/ui';
+import { StyledEmpty, StyledPill, StyledSection, StyledSectionHead, StyledTileGrid } from '../components/base/ui';
 import { useEntity, useHassSelector } from '../ha/store';
 import { useIdList } from '../hooks/useIdList';
 import { useNow } from '../hooks/useNow';
@@ -17,10 +21,9 @@ import { useLayoutContext } from '../layout/LayoutProvider';
 import { openEntity, openSheet, useUi } from '../layout/ui';
 import { move, toggleIn } from '../layout/order';
 import type { HomeSection } from '../layout/types';
-import { areaSensor, domainOf, isActive, isListed, isRunnable, isToggleable, orderedAreas, shortName } from '../lib/entities';
-import { toggle, turn } from '../lib/actions';
+import { domainOf, isActive, isRunnable, isToggleable, shortName } from '../lib/entities';
+import { toggle } from '../lib/actions';
 import { usePress } from '../hooks/usePress';
-import type { Hass } from '../ha/types';
 import theme from '../theme/theme';
 
 function greeting(t: T, hour: number): string {
@@ -64,8 +67,11 @@ const SectionFrame: React.FC<{
   children: React.ReactNode;
 }> = ({ id, title, action, children }) => {
   const t = useT();
-  const { editing } = useUi();
-  const { layout, update } = useLayoutContext();
+  const { editing: phoneEditing } = useUi();
+  const { config: layout, updateConfig } = useLayoutContext();
+  // Arranging the page is the house's: an admin's, in the editor or here.
+  const editing = phoneEditing && updateConfig !== null;
+  const update = updateConfig ?? (() => undefined);
   const off = layout.home.hidden_sections.includes(id);
   if (off && !editing) return null;
   const heading = title ?? t(`section_${id}`);
@@ -108,29 +114,33 @@ const SectionFrame: React.FC<{
   );
 };
 
-/** What "at a glance" shows when the user has not chosen: the weather, then up to four rooms' temperatures. */
-function autoGlance(hass: Hass, order: string[], hiddenRooms: ReadonlySet<string>): string[] {
-  const found: string[] = [];
-  const weather = Object.keys(hass.states).find(id => domainOf(id) === 'weather');
-  if (weather) found.push(weather);
-  for (const area of orderedAreas(hass, order, hiddenRooms)) {
-    const sensor = areaSensor(area, 'temperature', hass, hass.states);
-    if (sensor) found.push(sensor);
-    if (found.length >= 5) break;
-  }
-  return found;
-}
+const StyledOutside = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(${u(14)}, 1fr));
+  gap: ${u(0.8)};
+`;
 
+/** The weather, and the house's own sensors outside: nothing of the rooms. */
 const Glance: React.FC = () => {
-  const { layout } = useLayoutContext();
-  const hiddenRooms = useMemo(() => new Set(layout.rooms.hidden), [layout.rooms.hidden]);
-  const auto = useIdList(hass => (layout.home.glance.length ? [] : autoGlance(hass, layout.rooms.order, hiddenRooms)));
-  const ids = layout.home.glance.length ? layout.home.glance : auto;
-  if (!ids.length) return null;
+  const { config } = useLayoutContext();
+  const weather = useHassSelector(hass => pickWeather(hass.states, config.home.weather), undefined);
+  const shown = useIdList(hass => {
+    const temperature = outsideTemperatureId(hass.states, config.home.outside);
+    // The temperature is the weather card's own number; the rest go beside it.
+    return config.home.outside.filter(id => hass.states[id] && (!weather || id !== temperature));
+  });
+  if (!weather && !shown.length) return null;
   return (
-    <StyledScroller>
-      {ids.map(id => (domainOf(id) === 'weather' ? <WeatherGlance key={id} entityId={id} /> : <SensorGlance key={id} entityId={id} />))}
-    </StyledScroller>
+    <>
+      {weather && <WeatherGlance entityId={weather} outside={config.home.outside} />}
+      {shown.length > 0 && (
+        <StyledOutside>
+          {shown.map(id => (
+            <SensorGlance key={id} entityId={id} />
+          ))}
+        </StyledOutside>
+      )}
+    </>
   );
 };
 
@@ -159,14 +169,14 @@ const StyledQuickButton = styled.button`
     align-items: center;
     justify-content: center;
     font-size: ${u(2)};
-    color: var(--tint);
-    background-color: color-mix(in srgb, var(--tint) 14%, rgba(255, 255, 255, 0.03));
+    /* Quiet until something is on: a row of colours reads as noise. */
+    color: ${({ theme }) => theme.text.primary};
   }
 
   &[data-on='true'] .square {
-    background: var(--tint);
-    color: #111;
-    border-color: transparent;
+    color: var(--tint);
+    background-color: color-mix(in srgb, var(--tint) 18%, rgba(255, 255, 255, 0.04));
+    border-color: color-mix(in srgb, var(--tint) 35%, transparent);
   }
 
   .label {
@@ -220,8 +230,8 @@ const QuickAction: React.FC<{ entityId: string }> = ({ entityId }) => {
 
 const QuickActions: React.FC = () => {
   const t = useT();
-  const { layout } = useLayoutContext();
-  const ids = useIdList(hass => layout.home.quick_actions.filter(id => hass.states[id]));
+  const { personal } = useLayoutContext();
+  const ids = useIdList(hass => personal.quick_actions.filter(id => hass.states[id]));
   if (!ids.length) return <StyledEmpty>{t('quick_actions_empty')}</StyledEmpty>;
   return (
     <StyledQuick>
@@ -234,75 +244,17 @@ const QuickActions: React.FC = () => {
 
 const Favorites: React.FC = () => {
   const t = useT();
-  const { layout } = useLayoutContext();
-  const ids = useIdList(hass => layout.home.favorites.filter(id => hass.states[id]));
+  const { personal } = useLayoutContext();
+  const ids = useIdList(hass => personal.favorites.filter(id => hass.states[id]));
   if (!ids.length) return <StyledEmpty>{t('favorites_empty')}</StyledEmpty>;
   return (
     <StyledTileGrid>
-      {ids.map(id => (
-        <Tile key={id} entityId={id} showArea />
-      ))}
+      {ids.map(id => (domainOf(id) === 'cover' ? <CoverTile key={id} entityId={id} /> : <Tile key={id} entityId={id} showArea />))}
     </StyledTileGrid>
   );
 };
 
-const ACTIVE_DOMAINS = new Set([
-  'light',
-  'switch',
-  'fan',
-  'media_player',
-  'cover',
-  'climate',
-  'vacuum',
-  'lawn_mower',
-  'humidifier',
-  'lock',
-  'valve',
-]);
-
-/** What is on, playing, open or running anywhere -- lights first. */
-function activeNow(hass: Hass, hidden: ReadonlySet<string>): string[] {
-  const order = ['light', 'media_player', 'climate', 'cover', 'lock', 'fan', 'switch', 'vacuum', 'lawn_mower', 'humidifier', 'valve'];
-  const found: string[] = [];
-  for (const id in hass.states) {
-    const domain = domainOf(id);
-    if (!ACTIVE_DOMAINS.has(domain)) continue;
-    const entity = hass.states[id];
-    // A group of lights would count its members twice.
-    if (domain === 'light' && Array.isArray(entity.attributes.entity_id)) continue;
-    if (!isActive(entity) || !isListed(id, hass, hass.states, hidden)) continue;
-    found.push(id);
-  }
-  return found.sort((a, b) => order.indexOf(domainOf(a)) - order.indexOf(domainOf(b)) || a.localeCompare(b));
-}
-
-const ActiveNow: React.FC<{ ids: string[] }> = ({ ids }) => {
-  const t = useT();
-  if (!ids.length) return <StyledEmpty>{t('active_empty')}</StyledEmpty>;
-  return (
-    <StyledTileGrid>
-      {ids.map(id => (
-        <Tile key={id} entityId={id} showArea />
-      ))}
-    </StyledTileGrid>
-  );
-};
-
-const RoomsStrip: React.FC = () => {
-  const { layout } = useLayoutContext();
-  const hiddenRooms = useMemo(() => new Set(layout.rooms.hidden), [layout.rooms.hidden]);
-  const ids = useIdList(hass => orderedAreas(hass, layout.rooms.order, hiddenRooms).map(area => area.area_id));
-  if (!ids.length) return null;
-  return (
-    <StyledScroller>
-      {ids.map(id => (
-        <RoomCard key={id} areaId={id} compact />
-      ))}
-    </StyledScroller>
-  );
-};
-
-const AddButton: React.FC<{ target: 'favorites' | 'quick_actions' | 'glance' }> = ({ target }) => {
+const AddButton: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ target }) => {
   const t = useT();
   return (
     <StyledPill type='button' aria-label={t('add')} onClick={() => openSheet({ kind: 'pick', target })}>
@@ -319,11 +271,9 @@ const AddButton: React.FC<{ target: 'favorites' | 'quick_actions' | 'glance' }> 
 const HomePage: React.FC = () => {
   const t = useT();
   const now = useNow();
-  const { layout, hidden } = useLayoutContext();
+  const { config } = useLayoutContext();
   const { editing } = useUi();
   const name = useHassSelector(hass => hass.user?.name?.split(' ')[0] ?? '', '');
-  const active = useIdList(hass => activeNow(hass, hidden));
-  const lightsOn = active.filter(id => domainOf(id) === 'light');
   const hour = new Date(now).getHours();
 
   const blocks: Record<HomeSection, React.ReactNode> = {
@@ -332,6 +282,11 @@ const HomePage: React.FC = () => {
         <Glance />
       </SectionFrame>
     ),
+    travel: config.home.travel.entity ? (
+      <SectionFrame id='travel' title={editing ? undefined : ''} action={null}>
+        <TravelCard travel={config.home.travel} />
+      </SectionFrame>
+    ) : null,
     quick_actions: (
       <SectionFrame id='quick_actions' action={<AddButton target='quick_actions' />}>
         <QuickActions />
@@ -342,38 +297,37 @@ const HomePage: React.FC = () => {
         <Favorites />
       </SectionFrame>
     ),
-    active: (
-      <SectionFrame
-        id='active'
-        action={
-          lightsOn.length > 0 && (
-            <StyledPill type='button' $tint={theme.colors.warm} onClick={() => void turn(lightsOn, false)}>
-              <Icon className='icon' icon='mdi:lightbulb-group-off-outline' />
-              {t('all_off')}
-            </StyledPill>
-          )
-        }
-      >
-        <ActiveNow ids={active} />
-      </SectionFrame>
-    ),
-    rooms: (
-      <SectionFrame id='rooms'>
-        <RoomsStrip />
-      </SectionFrame>
-    ),
+    appliances: <Appliances />,
   };
 
   return (
     <StyledPage>
       <PageHeader title={t('page_home')} eyebrow={name ? `${greeting(t, hour)}, ${name}` : greeting(t, hour)} />
       <Chips />
-      {layout.home.sections.map(id => (
+      {config.home.sections.map(id => (
         <div key={id} style={{ display: 'contents' }}>
           {blocks[id]}
         </div>
       ))}
     </StyledPage>
+  );
+};
+
+/** Dishwashers, washers and dryers -- only while one runs or has finished, so a quiet house shows nothing. */
+const Appliances: React.FC = () => {
+  const { editing } = useUi();
+  const ids = useAppliances();
+  const busy = useIdList(hass => ids.filter(id => applianceWorthShowing(hass, id)));
+  if (!ids.length) return null;
+  if (!busy.length && !editing) return null;
+  return (
+    <SectionFrame id='appliances'>
+      <StyledColumn>
+        {(editing ? ids : busy).map(id => (
+          <ApplianceTile key={id} entityId={id} />
+        ))}
+      </StyledColumn>
+    </SectionFrame>
   );
 };
 

@@ -6,13 +6,13 @@
  */
 import { attach, detach } from './mount';
 import { setEntryUrl } from './entry';
-import { setNarrow } from './mode';
+import { setNarrow, setPanelMode } from './mode';
 import { setHass } from '../ha/store';
 import type { Hass } from '../ha/types';
 
 class MobileDashboardPanel extends HTMLElement {
   route?: unknown;
-  panel?: unknown;
+  private _panel: { config?: { mode?: string } } | undefined;
   private _hass: Hass | null = null;
   private _narrow = false;
 
@@ -23,6 +23,20 @@ class MobileDashboardPanel extends HTMLElement {
   set hass(value: Hass | null) {
     this._hass = value;
     if (this.isConnected) setHass(value);
+  }
+
+  get panel(): unknown {
+    return this._panel;
+  }
+
+  set panel(value: unknown) {
+    this._panel = value as { config?: { mode?: string } } | undefined;
+    if (this.isConnected) this.applyMode();
+  }
+
+  /** The editor's panel and the dashboard's are one element, told apart by their config. */
+  private applyMode(): void {
+    setPanelMode(this._panel?.config?.mode === 'editor' ? 'editor' : 'dashboard');
   }
 
   get narrow(): boolean {
@@ -37,13 +51,14 @@ class MobileDashboardPanel extends HTMLElement {
   connectedCallback(): void {
     // Home Assistant may have set these before this class was defined,
     // leaving plain properties that shadow the setters above.
-    for (const key of ['narrow', 'hass'] as const) {
+    for (const key of ['narrow', 'hass', 'panel'] as const) {
       if (!Object.prototype.hasOwnProperty.call(this, key)) continue;
       const value = (this as unknown as Record<string, unknown>)[key];
       delete (this as unknown as Record<string, unknown>)[key];
       (this as unknown as Record<string, unknown>)[key] = value;
     }
     attach(this);
+    this.applyMode();
     setNarrow(this._narrow);
     setHass(this._hass);
   }

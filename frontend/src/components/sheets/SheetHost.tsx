@@ -6,21 +6,27 @@ import Sheet from '../base/Sheet';
 import Icon from '../base/Icon';
 import EntitySheet from './EntitySheet';
 import CustomizeSheet from './CustomizeSheet';
-import { StyledEmpty, StyledLabel, StyledRow, StyledRowButton } from '../base/ui';
-import { getHass, useEntity, useHassSelector, useLanguage } from '../../ha/store';
+import WeatherSheet from '../weather/WeatherSheet';
+import ApplianceSheet from '../appliance/ApplianceSheet';
+import { CoverSheet } from '../cover/Cover';
+import { MusicSheet } from '../media/MusicSheet';
+import { CinemaSheet } from '../media/Cinema';
+import { TravelSheet } from '../travel/Travel';
+import { openingIds, isOpen } from '../../lib/openings';
+import { StyledEmpty, StyledRow, StyledRowButton } from '../base/ui';
+import { getHass, useEntity, useHassSelector } from '../../ha/store';
 import type { Hass } from '../../ha/types';
-import { useForecast } from '../../hooks/useForecast';
 import { useNotifications, dismissNotification } from '../../hooks/useNotifications';
 import { useNow } from '../../hooks/useNow';
 import { useT } from '../../lib/i18n';
-import { closeSheet, useUi } from '../../layout/ui';
+import { closeSheet, goTo, openEntity, useUi } from '../../layout/ui';
+import { PAGE_ICONS, barPages } from '../app/BottomNav';
+import { usePageBadges } from '../app/badges';
 import { useLayoutContext } from '../../layout/LayoutProvider';
-import { MAX_NAV_PAGES, type PageId } from '../../layout/types';
-import { splitNav, toggleIn } from '../../layout/order';
-import { PAGE_ICONS } from '../app/BottomNav';
-import { areaIdOf, domainOf, isListed, isNight, isRunnable, isToggleable, shortName } from '../../lib/entities';
-import { entityPicture, formatAttribute, formatNumber, formatState, relativeTime, toNumber } from '../../lib/format';
-import { weatherIconUrl } from '../../lib/weather';
+import type { PageId } from '../../layout/types';
+import { toggleIn } from '../../layout/order';
+import { areaIdOf, domainOf, isListed, isRunnable, isToggleable, shortName } from '../../lib/entities';
+import { entityPicture, formatState, relativeTime } from '../../lib/format';
 import theme from '../../theme/theme';
 
 const StyledList = styled.div`
@@ -43,74 +49,7 @@ const StyledSearch = styled.input`
   }
 `;
 
-const StyledForecast = styled.div`
-  display: grid;
-  grid-template-columns: auto ${u(3)} 1fr auto;
-  align-items: center;
-  gap: ${u(0.5)} ${u(1)};
-  font-size: ${u(1.05)};
-
-  img {
-    width: ${u(3)};
-    height: ${u(3)};
-  }
-
-  .day {
-    font-weight: 600;
-    min-width: ${u(4)};
-  }
-
-  .rain {
-    color: ${({ theme }) => theme.colors.temperature};
-    font-size: ${u(0.95)};
-  }
-
-  .temps {
-    text-align: right;
-    font-weight: 600;
-  }
-
-  .low {
-    color: ${({ theme }) => theme.text.secondary};
-    font-weight: 400;
-    margin-left: ${u(0.5)};
-  }
-`;
-
-/** The pages that did not fit in the bar. */
-const MoreSheet: React.FC<{ pages: PageId[]; onPage: (page: PageId) => void }> = ({ pages, onPage }) => {
-  const t = useT();
-  const { page: current } = useUi();
-  const { more } = splitNav(pages, MAX_NAV_PAGES);
-  return (
-    <Sheet open onClose={closeSheet} title={t('more')}>
-      <StyledList>
-        {more.map(page => (
-          <StyledRowButton key={page} aria-current={page === current ? 'page' : undefined} onClick={() => onPage(page)}>
-            <span
-              className='icon'
-              style={
-                page === current ? { color: '#fff', background: `color-mix(in srgb, ${theme.colors.accent} 30%, transparent)` } : undefined
-              }
-            >
-              <Icon icon={PAGE_ICONS[page]} />
-            </span>
-            <span className='text'>
-              <span className='name' style={page === current ? { fontWeight: 600 } : undefined}>
-                {t(`page_${page}`)}
-              </span>
-            </span>
-            <span className='end' style={page === current ? { color: theme.colors.accent } : undefined}>
-              <Icon icon={page === current ? 'mdi:check' : 'mdi:chevron-right'} />
-            </span>
-          </StyledRowButton>
-        ))}
-      </StyledList>
-    </Sheet>
-  );
-};
-
-const PICKABLE: Record<'favorites' | 'quick_actions' | 'glance', (hass: Hass, id: string) => boolean> = {
+const PICKABLE: Record<'favorites' | 'quick_actions', (hass: Hass, id: string) => boolean> = {
   favorites: (_hass, id) => {
     const domain = domainOf(id);
     return ![
@@ -130,15 +69,14 @@ const PICKABLE: Record<'favorites' | 'quick_actions' | 'glance', (hass: Hass, id
     ].includes(domain);
   },
   quick_actions: (_hass, id) => isToggleable(id) || isRunnable(id) || domainOf(id) === 'lock',
-  glance: (hass, id) => domainOf(id) === 'weather' || (domainOf(id) === 'sensor' && toNumber(hass.states[id]?.state) !== null),
 };
 
 /** Every device that fits where it is going, searchable, by room. */
-const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' | 'glance' }> = ({ target }) => {
+const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ target }) => {
   const t = useT();
   const [query, setQuery] = useState('');
-  const { layout, update, hidden } = useLayoutContext();
-  const chosen = layout.home[target];
+  const { personal, updatePersonal, hidden } = useLayoutContext();
+  const chosen = personal[target];
   const registries = useHassSelector(hass => hass.entities, {});
   const ids = useMemo(() => {
     const hass = getHass();
@@ -156,7 +94,7 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' | 'glance' }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, target, hidden, registries]);
   return (
-    <Sheet open onClose={closeSheet} title={t(target === 'glance' ? 'section_glance' : `section_${target}`)}>
+    <Sheet open onClose={closeSheet} title={t(`section_${target}`)}>
       <StyledSearch value={query} placeholder={t('search')} onChange={event => setQuery(event.target.value)} autoFocus={false} />
       <StyledList>
         {ids.map(id => (
@@ -164,7 +102,7 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' | 'glance' }
             key={id}
             entityId={id}
             chosen={chosen.includes(id)}
-            onToggle={on => update(l => ({ ...l, home: { ...l.home, [target]: toggleIn(l.home[target], id, on) } }))}
+            onToggle={on => updatePersonal(current => ({ ...current, [target]: toggleIn(current[target], id, on) }))}
           />
         ))}
       </StyledList>
@@ -194,66 +132,120 @@ const PickRow: React.FC<{ entityId: string; chosen: boolean; onToggle: (on: bool
   );
 };
 
-const WeatherSheet: React.FC<{ entityId: string }> = ({ entityId }) => {
+const StyledPages = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: ${u(1.2)} ${u(0.6)};
+  padding: ${u(0.4)} 0 ${u(1)};
+
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: ${u(0.6)};
+    font-size: ${u(1)};
+    font-weight: 600;
+    color: ${({ theme }) => theme.text.secondary};
+  }
+
+  .circle {
+    position: relative;
+    width: ${u(5.6)};
+    height: ${u(5.6)};
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: ${u(2.3)};
+    color: ${({ theme }) => theme.text.primary};
+    background: ${({ theme }) => theme.surface.icon};
+  }
+
+  button[aria-current='page'] {
+    color: ${({ theme }) => theme.text.primary};
+  }
+
+  button[aria-current='page'] .circle {
+    background: color-mix(in srgb, ${({ theme }) => theme.colors.accent} 35%, transparent);
+  }
+
+  .dot {
+    position: absolute;
+    top: ${u(0.5)};
+    right: ${u(0.5)};
+    width: ${u(0.8)};
+    height: ${u(0.8)};
+    border-radius: 50%;
+    background: var(--dot);
+  }
+`;
+
+/** The pages that are not in the bar, as a grid of big round buttons. */
+const MoreSheet: React.FC<{ pages: PageId[] }> = ({ pages }) => {
   const t = useT();
-  const language = useLanguage();
-  const entity = useEntity(entityId);
-  const night = useHassSelector(hass => isNight(hass.states), false);
-  const forecast = useForecast(entityId);
-  if (!entity) return null;
-  const temperature = toNumber(entity.attributes.temperature);
-  const unit = (entity.attributes.temperature_unit as string | undefined) ?? '°';
-  const hass = getHass();
-  const facts = ['apparent_temperature', 'humidity', 'wind_speed', 'pressure'].filter(key => entity.attributes[key] !== undefined);
+  const { page: current } = useUi();
+  const config = useLayoutContext().config;
+  const badges = usePageBadges(config);
+  const { more } = barPages(pages, current);
   return (
-    <Sheet
-      open
-      onClose={closeSheet}
-      leading={
-        <img src={weatherIconUrl(entity.state, night)} alt='' style={{ width: 'calc(var(--u) * 4.4)', height: 'calc(var(--u) * 4.4)' }} />
-      }
-      title={
-        <>
-          {temperature !== null ? `${formatNumber(temperature, language, 1)} ${unit}` : ''}
-          <div style={{ fontSize: 'calc(var(--u) * 1)', fontWeight: 400, color: theme.text.secondary }}>{formatState(hass, entity)}</div>
-        </>
-      }
-    >
-      {facts.length > 0 && (
-        <StyledList>
-          {facts.map(key => (
-            <StyledRow key={key}>
-              <span className='text'>
-                <span className='sub'>{hass?.formatEntityAttributeName?.(entity, key) ?? key}</span>
-              </span>
-              <span className='end'>{formatAttribute(hass, entity, key)}</span>
-            </StyledRow>
-          ))}
-        </StyledList>
-      )}
-      {forecast && forecast.length > 0 && (
-        <>
-          <StyledLabel>{t('forecast')}</StyledLabel>
-          <StyledForecast>
-            {forecast.slice(0, 7).map((day, index) => (
-              <div key={day.datetime} style={{ display: 'contents' }}>
-                <span className='day'>
-                  {index === 0 ? t('today') : new Date(day.datetime).toLocaleDateString(language, { weekday: 'short' })}
-                </span>
-                <img src={weatherIconUrl(day.condition, false)} alt='' />
-                <span className='rain'>
-                  {day.precipitation_probability ? `${day.precipitation_probability}%` : day.precipitation ? `${day.precipitation} mm` : ''}
-                </span>
-                <span className='temps'>
-                  {day.temperature !== undefined ? `${formatNumber(day.temperature, language, 0)}°` : ''}
-                  {day.templow !== undefined && <span className='low'>{formatNumber(day.templow, language, 0)}°</span>}
-                </span>
-              </div>
-            ))}
-          </StyledForecast>
-        </>
-      )}
+    <Sheet open onClose={closeSheet} title={t('more')}>
+      <StyledPages>
+        {more.map(page => (
+          <button key={page} type='button' aria-current={page === current ? 'page' : undefined} onClick={() => goTo(page)}>
+            <span className='circle'>
+              <Icon icon={PAGE_ICONS[page]} />
+              {badges[page] && <span className='dot' style={{ '--dot': badges[page] } as React.CSSProperties} />}
+            </span>
+            {t(`page_${page}`)}
+          </button>
+        ))}
+      </StyledPages>
     </Sheet>
+  );
+};
+
+/** Every opening the house has, the open ones first: which window was it? */
+const OpeningsSheet: React.FC = () => {
+  const t = useT();
+  const { config, hidden } = useLayoutContext();
+  const joined = useHassSelector(hass => {
+    const ids = openingIds(hass, config, hidden);
+    const open = (id: string) => isOpen(id, hass.states[id]?.state) === true;
+    return ids.sort((a, b) => Number(open(b)) - Number(open(a))).join(',');
+  }, '');
+  const ids = joined ? joined.split(',') : [];
+  return (
+    <Sheet open onClose={closeSheet} title={t('chip_openings')}>
+      {!ids.length && <StyledEmpty>{t('all_closed')}</StyledEmpty>}
+      <StyledList>
+        {ids.map(id => (
+          <OpeningRow key={id} entityId={id} />
+        ))}
+      </StyledList>
+    </Sheet>
+  );
+};
+
+const OpeningRow: React.FC<{ entityId: string }> = ({ entityId }) => {
+  const entity = useEntity(entityId);
+  const area = useHassSelector(hass => {
+    const id = areaIdOf(entityId, hass);
+    return id ? (hass.areas[id]?.name ?? '') : '';
+  }, '');
+  const open = isOpen(entityId, entity?.state) === true;
+  return (
+    <StyledRowButton onClick={() => openEntity(entityId)}>
+      <span className='icon' style={{ color: open ? theme.colors.alert : theme.colors.success }}>
+        <Icon entity={entity} entityId={entityId} />
+      </span>
+      <span className='text'>
+        <span className='name'>{shortName(entity, entityId, [area])}</span>
+        <span className='sub'>{area}</span>
+      </span>
+      <span className='end' style={{ color: open ? theme.colors.alert : undefined }}>
+        {formatState(getHass(), entity)}
+      </span>
+    </StyledRowButton>
   );
 };
 
@@ -327,7 +319,7 @@ const PeopleSheet: React.FC = () => {
 };
 
 /** The one sheet that is up, if any. */
-const SheetHost: React.FC<{ pages: PageId[]; onPage: (page: PageId) => void }> = ({ pages, onPage }) => {
+const SheetHost: React.FC<{ pages: PageId[]; onPage: (page: PageId) => void }> = ({ pages }) => {
   const { sheet } = useUi();
   if (!sheet) return null;
   switch (sheet.kind) {
@@ -336,11 +328,23 @@ const SheetHost: React.FC<{ pages: PageId[]; onPage: (page: PageId) => void }> =
     case 'customize':
       return <CustomizeSheet />;
     case 'more':
-      return <MoreSheet pages={pages} onPage={onPage} />;
+      return <MoreSheet pages={pages} />;
     case 'pick':
       return <PickerSheet target={sheet.target} />;
     case 'weather':
       return <WeatherSheet entityId={sheet.entityId} />;
+    case 'openings':
+      return <OpeningsSheet />;
+    case 'travel':
+      return <TravelSheet />;
+    case 'cover':
+      return <CoverSheet key={sheet.entityId} entityId={sheet.entityId} />;
+    case 'music':
+      return <MusicSheet key={sheet.entityId} entityId={sheet.entityId} />;
+    case 'cinema':
+      return <CinemaSheet key={sheet.index} index={sheet.index} />;
+    case 'appliance':
+      return <ApplianceSheet key={sheet.entityId} entityId={sheet.entityId} />;
     case 'notifications':
       return <NotificationsSheet />;
     case 'people':

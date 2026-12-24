@@ -292,3 +292,10 @@ export const StyledLabel = styled.div`
   color: ${({ theme }) => theme.text.muted};
   padding: 0 ${u(0.2)};
 `;
+
+/** Wide cards one under the other: appliances, cinemas. */
+export const StyledColumn = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${u(0.8)};
+`;

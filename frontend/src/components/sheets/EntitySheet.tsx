@@ -363,17 +363,15 @@ const EntitySheet: React.FC<{ entityId: string; onClose: () => void }> = ({ enti
   const t = useT();
   const language = useLanguage();
   const now = useNow();
-  const { layout, update, hidden } = useLayoutContext();
+  const { personal, updatePersonal, updateConfig, hidden } = useLayoutContext();
   const prefixes = useHassSelector(hass => namePrefixes(entityId, hass).join('\u0000'), '');
   const area = prefixes.split('\u0000')[0];
   const domain = domainOf(entityId);
   const color = onColorOf(entityId, entity?.attributes, entity?.state);
   const active = isActive(entity);
-  const favorite = layout.home.favorites.includes(entityId);
-  const quick = layout.home.quick_actions.includes(entityId);
-  const glance = layout.home.glance.includes(entityId);
+  const favorite = personal.favorites.includes(entityId);
+  const quick = personal.quick_actions.includes(entityId);
   const isHidden = hidden.has(entityId);
-  const glanceable = domain === 'weather' || (domain === 'sensor' && toNumber(entity?.state) !== null);
   const card = cardFor(entityId);
   const value = toNumber(entity?.state);
   const stateText =
@@ -417,7 +415,7 @@ const EntitySheet: React.FC<{ entityId: string; onClose: () => void }> = ({ enti
         <StyledPill
           type='button'
           $tint={favorite ? theme.colors.warm : undefined}
-          onClick={() => update(l => ({ ...l, home: { ...l.home, favorites: toggleIn(l.home.favorites, entityId, !favorite) } }))}
+          onClick={() => updatePersonal(p => ({ ...p, favorites: toggleIn(p.favorites, entityId, !favorite) }))}
         >
           <Icon className='icon' icon={favorite ? 'mdi:star' : 'mdi:star-outline'} />
           {favorite ? t('unfavorite') : t('favorite')}
@@ -426,29 +424,21 @@ const EntitySheet: React.FC<{ entityId: string; onClose: () => void }> = ({ enti
           <StyledPill
             type='button'
             $tint={quick ? theme.colors.accent : undefined}
-            onClick={() => update(l => ({ ...l, home: { ...l.home, quick_actions: toggleIn(l.home.quick_actions, entityId, !quick) } }))}
+            onClick={() => updatePersonal(p => ({ ...p, quick_actions: toggleIn(p.quick_actions, entityId, !quick) }))}
           >
             <Icon className='icon' icon='mdi:gesture-tap-button' />
             {quick ? t('quick_action_remove') : t('quick_action_add')}
           </StyledPill>
         )}
-        {glanceable && (
+        {updateConfig && (
           <StyledPill
             type='button'
-            $tint={glance ? theme.colors.temperature : undefined}
-            onClick={() => update(l => ({ ...l, home: { ...l.home, glance: toggleIn(l.home.glance, entityId, !glance) } }))}
+            onClick={() => updateConfig(c => ({ ...c, hidden_entities: toggleIn(c.hidden_entities, entityId, !isHidden) }))}
           >
-            <Icon className='icon' icon='mdi:chart-bell-curve-cumulative' />
-            {glance ? t('glance_remove') : t('glance_add')}
+            <Icon className='icon' icon={isHidden ? 'mdi:eye' : 'mdi:eye-off-outline'} />
+            {isHidden ? t('unhide') : t('hide')}
           </StyledPill>
         )}
-        <StyledPill
-          type='button'
-          onClick={() => update(l => ({ ...l, hidden_entities: toggleIn(l.hidden_entities, entityId, !isHidden) }))}
-        >
-          <Icon className='icon' icon={isHidden ? 'mdi:eye' : 'mdi:eye-off-outline'} />
-          {isHidden ? t('unhide') : t('hide')}
-        </StyledPill>
         <StyledPill
           type='button'
           onClick={() => {

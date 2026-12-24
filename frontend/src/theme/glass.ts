@@ -32,8 +32,8 @@ export const onSheen = css`
     background-color: ${({ theme }) => theme.surface.on};
     --own-sheen: radial-gradient(
       circle at 0 0,
-      color-mix(in srgb, var(--on-color, ${({ theme }) => theme.colors.warm}) 26%, transparent),
-      transparent 200px
+      color-mix(in srgb, var(--on-color, ${({ theme }) => theme.colors.warm}) 12%, transparent),
+      transparent 130px
     );
   }
 `;

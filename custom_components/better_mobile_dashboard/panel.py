@@ -15,6 +15,7 @@ import hashlib
 import inspect
 import logging
 from pathlib import Path
+from typing import Any
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
@@ -27,6 +28,9 @@ from .const import (
     APP_URL,
     BRAND_ICON_FILE,
     DOMAIN,
+    EDITOR_ICON,
+    EDITOR_TITLE,
+    EDITOR_URL_PATH,
     PANEL_ELEMENT,
     PANEL_URL_PATH,
     SIDEBAR_ICON,
@@ -94,29 +98,43 @@ async def async_setup_panel(hass: HomeAssistant) -> bool:
     ):
         kwargs["handle_safe_area"] = True
 
+    for url_path, title, icon, admin, mode in (
+        (PANEL_URL_PATH, SIDEBAR_TITLE, SIDEBAR_ICON, False, "dashboard"),
+        (EDITOR_URL_PATH, EDITOR_TITLE, EDITOR_ICON, True, "editor"),
+    ):
+        await _async_register(
+            hass,
+            url_path,
+            module_url,
+            sidebar_title=title,
+            sidebar_icon=icon,
+            require_admin=admin,
+            config={"app_url": APP_URL, "mode": mode},
+            **kwargs,
+        )
+    return True
+
+
+async def _async_register(
+    hass: HomeAssistant, url_path: str, module_url: str, **kwargs: Any
+) -> None:
     panels = hass.data.get("frontend_panels", {})
-    if (existing := panels.get(PANEL_URL_PATH)) is not None:
+    if (existing := panels.get(url_path)) is not None:
         if (existing.config or {}).get("_panel_custom", {}).get(
             "module_url"
         ) == module_url:
-            return True
+            return
         # From an older build: replaced in place, never removed and added,
         # or a phone open on the dashboard is sent to the default panel
         # before the new one arrives.
-        panels.pop(PANEL_URL_PATH)
-
+        panels.pop(url_path)
     await panel_custom.async_register_panel(
         hass,
-        frontend_url_path=PANEL_URL_PATH,
+        frontend_url_path=url_path,
         webcomponent_name=PANEL_ELEMENT,
         module_url=module_url,
-        sidebar_title=SIDEBAR_TITLE,
-        sidebar_icon=SIDEBAR_ICON,
-        require_admin=False,
-        config={"app_url": APP_URL},
         **kwargs,
     )
-    return True
 
 
 async def _async_serve(hass: HomeAssistant) -> None:
@@ -165,7 +183,8 @@ def async_remove_panel(hass: HomeAssistant) -> None:
     A reload or restart that took it away would send every phone showing it
     to Home Assistant's default dashboard.
     """
-    if PANEL_URL_PATH in hass.data.get("frontend_panels", {}):
-        frontend.async_remove_panel(hass, PANEL_URL_PATH)
+    for url_path in (PANEL_URL_PATH, EDITOR_URL_PATH):
+        if url_path in hass.data.get("frontend_panels", {}):
+            frontend.async_remove_panel(hass, url_path)
     for url in hass.data.pop(_EXTRA_URLS, set()):
         frontend.remove_extra_js_url(hass, url)

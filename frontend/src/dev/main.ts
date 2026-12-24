@@ -62,6 +62,9 @@ async function connectToHomeAssistant(): Promise<void> {
 }
 
 if (panel) {
+  (panel as unknown as { panel: unknown }).panel = {
+    config: { mode: new URLSearchParams(location.search).has('editor') ? 'editor' : 'dashboard' },
+  };
   panel.narrow = window.innerWidth < 870;
   if (new URLSearchParams(location.search).has('mock')) {
     panel.hass = createMockHass(hass => {

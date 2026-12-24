@@ -55,12 +55,15 @@ async def _event(client):
     return (await client.receive_json())["event"]
 
 
-async def test_a_new_user_gets_the_default(hass, hass_ws_client) -> None:
+async def test_a_new_user_gets_the_config_and_the_admins_favorites(
+    hass, hass_ws_client
+) -> None:
     await _setup(hass)
     view = await _subscribe(await hass_ws_client(hass))
     assert view["custom"] is False
     assert view["is_admin"] is True
-    assert view["layout"]["pages"][0] == "home"
+    assert view["config"]["pages"][0] == "home"
+    assert view["personal"]["favorites"] == []
 
 
 async def test_a_save_reaches_the_same_users_other_devices(
@@ -69,20 +72,22 @@ async def test_a_save_reaches_the_same_users_other_devices(
     """Pinned on the phone, there on the tablet too, without a reload."""
     await _setup(hass)
     tablet = await hass_ws_client(hass)
-    view = await _subscribe(tablet)
+    await _subscribe(tablet)
 
     phone = await hass_ws_client(hass)
-    layout = view["layout"]
-    layout["home"]["favorites"] = ["light.kitchen"]
-    saved = await _call(phone, type=f"{DOMAIN}/save", layout=layout)
+    saved = await _call(
+        phone,
+        type=f"{DOMAIN}/save_personal",
+        personal={"favorites": ["light.kitchen"]},
+    )
     assert saved["success"], saved
 
     pushed = await _event(tablet)
-    assert pushed["layout"]["home"]["favorites"] == ["light.kitchen"]
+    assert pushed["personal"]["favorites"] == ["light.kitchen"]
     assert pushed["custom"] is True
 
 
-async def test_an_ordinary_user_saves_their_own_but_not_the_default(
+async def test_an_ordinary_user_saves_their_own_but_not_the_config(
     hass, hass_ws_client, hass_read_only_access_token
 ) -> None:
     await _setup(hass)
@@ -90,56 +95,69 @@ async def test_an_ordinary_user_saves_their_own_but_not_the_default(
     view = await _subscribe(user)
     assert view["is_admin"] is False
 
-    layout = view["layout"]
-    layout["hidden_pages"] = ["system"]
-    own = await _call(user, type=f"{DOMAIN}/save", layout=layout)
+    own = await _call(
+        user, type=f"{DOMAIN}/save_personal", personal={"quick_actions": ["scene.a"]}
+    )
     assert own["success"], own
 
-    default = await _call(user, type=f"{DOMAIN}/save", layout=layout, default=True)
-    assert not default["success"]
-    assert default["error"]["code"] == "unauthorized"
+    config = view["config"]
+    config["hidden_pages"] = ["system"]
+    refused = await _call(user, type=f"{DOMAIN}/save_config", config=config)
+    assert not refused["success"]
+    assert refused["error"]["code"] == "unauthorized"
 
 
-async def test_one_users_layout_is_not_anothers(
+async def test_one_users_favorites_are_not_anothers(
     hass, hass_ws_client, hass_read_only_access_token
 ) -> None:
     await _setup(hass)
     admin = await hass_ws_client(hass)
     other = await hass_ws_client(hass, hass_read_only_access_token)
-    admin_view = await _subscribe(admin)
+    await _subscribe(admin)
     await _subscribe(other)
 
-    layout = admin_view["layout"]
-    layout["home"]["favorites"] = ["light.mine"]
-    assert (await _call(admin, type=f"{DOMAIN}/save", layout=layout))["success"]
+    assert (
+        await _call(
+            admin,
+            type=f"{DOMAIN}/save_personal",
+            personal={"favorites": ["light.mine"]},
+        )
+    )["success"]
     # The admin's own echo; the other user hears nothing of it.
-    assert (await _event(admin))["layout"]["home"]["favorites"] == ["light.mine"]
+    assert (await _event(admin))["personal"]["favorites"] == ["light.mine"]
     assert (await _call(other, type=f"{DOMAIN}/version"))["success"]
 
 
-async def test_the_default_reaches_users_without_their_own_and_reset_returns_to_it(
-    hass, hass_ws_client
+async def test_the_config_reaches_everyone_and_reset_returns_to_the_admins_start(
+    hass, hass_ws_client, hass_read_only_access_token
 ) -> None:
     await _setup(hass)
     admin = await hass_ws_client(hass)
+    other = await hass_ws_client(hass, hass_read_only_access_token)
     view = await _subscribe(admin)
+    await _subscribe(other)
 
-    layout = view["layout"]
-    layout["home"]["quick_actions"] = ["scene.evening"]
-    saved = await _call(admin, type=f"{DOMAIN}/save", layout=layout, default=True)
+    config = view["config"]
+    config["home"]["quick_actions"] = ["scene.evening"]
+    config["openings"] = ["sensor.balcony_door"]
+    saved = await _call(admin, type=f"{DOMAIN}/save_config", config=config)
     assert saved["success"], saved
-    pushed = await _event(admin)
-    assert pushed["layout"]["home"]["quick_actions"] == ["scene.evening"]
+    assert (await _event(admin))["config"]["openings"] == ["sensor.balcony_door"]
+    pushed = await _event(other)
+    assert pushed["config"]["openings"] == ["sensor.balcony_door"]
+    assert pushed["personal"]["quick_actions"] == ["scene.evening"]
     assert pushed["custom"] is False
 
-    layout["home"]["quick_actions"] = ["scene.mine"]
-    assert (await _call(admin, type=f"{DOMAIN}/save", layout=layout))["success"]
-    assert (await _event(admin))["custom"] is True
+    mine = {"quick_actions": ["scene.mine"]}
+    assert (await _call(other, type=f"{DOMAIN}/save_personal", personal=mine))[
+        "success"
+    ]
+    assert (await _event(other))["custom"] is True
 
-    assert (await _call(admin, type=f"{DOMAIN}/reset"))["success"]
-    back = await _event(admin)
+    assert (await _call(other, type=f"{DOMAIN}/reset_personal"))["success"]
+    back = await _event(other)
     assert back["custom"] is False
-    assert back["layout"]["home"]["quick_actions"] == ["scene.evening"]
+    assert back["personal"]["quick_actions"] == ["scene.evening"]
 
 
 async def test_start_page_is_read_and_set_per_user(hass, hass_ws_client) -> None:

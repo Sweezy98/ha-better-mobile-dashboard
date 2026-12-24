@@ -103,6 +103,14 @@ const StyledBody = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${u(1.2)};
+
+  /* The body scrolls; what is in it keeps its height. A card that clips
+     its corners (overflow: hidden) could otherwise be squeezed to fit, cut
+     off with nothing to scroll -- what happened on a desktop's shorter
+     window. */
+  > * {
+    flex-shrink: 0;
+  }
 `;
 
 interface SheetProps {

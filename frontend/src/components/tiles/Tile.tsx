@@ -169,7 +169,7 @@ const Tile: React.FC<TileProps> = ({ entityId, showArea }) => {
   const entity = useEntity(entityId);
   const t = useT();
   const { editing } = useUi();
-  const { layout, update, hidden } = useLayoutContext();
+  const { config: layout, personal, updatePersonal, updateConfig, hidden } = useLayoutContext();
   const [confirm, setConfirm] = useState(false);
   const prefixes = useHassSelector(hass => namePrefixes(entityId, hass).join('\u0000'), '');
   const area = showArea ? prefixes.split('\u0000')[0] : '';
@@ -210,7 +210,7 @@ const Tile: React.FC<TileProps> = ({ entityId, showArea }) => {
   };
   const press = usePress(tap, () => !editing && openEntity(entityId));
 
-  const favorite = layout.home.favorites.includes(entityId);
+  const favorite = personal.favorites.includes(entityId);
   const isHidden = hidden.has(entityId);
   let state = formatState(getHass(), entity, t);
   if (confirm) state = t('tap_again');
@@ -238,17 +238,20 @@ const Tile: React.FC<TileProps> = ({ entityId, showArea }) => {
               type='button'
               aria-pressed={favorite}
               aria-label={t(favorite ? 'unfavorite' : 'favorite')}
-              onClick={() => update(l => ({ ...l, home: { ...l.home, favorites: toggleIn(l.home.favorites, entityId, !favorite) } }))}
+              onClick={() => updatePersonal(p => ({ ...p, favorites: toggleIn(p.favorites, entityId, !favorite) }))}
             >
               <Icon icon={favorite ? 'mdi:star' : 'mdi:star-outline'} />
             </button>
-            <button
-              type='button'
-              aria-label={t(isHidden ? 'unhide' : 'hide')}
-              onClick={() => update(l => ({ ...l, hidden_entities: toggleIn(l.hidden_entities, entityId, !isHidden) }))}
-            >
-              <Icon icon={isHidden ? 'mdi:eye-off' : 'mdi:eye'} />
-            </button>
+            {/* Hiding is for the whole house: an admin's. */}
+            {updateConfig && (
+              <button
+                type='button'
+                aria-label={t(isHidden ? 'unhide' : 'hide')}
+                onClick={() => updateConfig(c => ({ ...c, hidden_entities: toggleIn(c.hidden_entities, entityId, !isHidden) }))}
+              >
+                <Icon icon={isHidden ? 'mdi:eye-off' : 'mdi:eye'} />
+              </button>
+            )}
           </span>
         ) : (
           dimmable && active && <span className='badge'>{brightnessPercent(entity)}%</span>

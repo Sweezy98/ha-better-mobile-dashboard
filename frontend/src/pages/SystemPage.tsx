@@ -106,27 +106,43 @@ const BatteryRow: React.FC<{ entityId: string; threshold: number }> = ({ entityI
   );
 };
 
-const PersonRow: React.FC<{ entityId: string }> = ({ entityId }) => {
+/**
+ * The switch that lets new Zigbee devices join -- Zigbee2MQTT's
+ * `permit_join` -- with how long it stays open, as Zigbee2MQTT counts down.
+ */
+const PermitJoinRow: React.FC<{ entityId: string }> = ({ entityId }) => {
   const entity = useEntity(entityId);
   const t = useT();
-  const now = useNow();
   if (!entity) return null;
-  const picture = entityPicture(getHass(), entity);
+  const on = entity.state === 'on';
   return (
-    <StyledRowButton onClick={() => openEntity(entityId)}>
-      <span className='icon' style={picture ? { background: `center / cover url("${picture}")` } : undefined}>
-        {!picture && <Icon icon='mdi:account' />}
+    <StyledRow>
+      <span className='icon' style={on ? { color: theme.colors.warm } : undefined}>
+        <Icon icon='mdi:zigbee' />
       </span>
       <span className='text'>
-        <span className='name'>{entity.attributes.friendly_name}</span>
-        <span className='sub'>{relativeTime(entity.last_changed, t, now)}</span>
+        <span className='name'>{t('zigbee_join')}</span>
+        <span className='sub' style={{ whiteSpace: 'normal' }}>
+          {on ? t('zigbee_join_open') : t('zigbee_join_hint')}
+        </span>
       </span>
-      <span className='end' style={{ color: entity.state === 'home' ? theme.colors.success : undefined }}>
-        {formatState(getHass(), entity, t)}
+      <span className='end'>
+        <Switch
+          checked={on}
+          onChange={value => void callService('switch', value ? 'turn_on' : 'turn_off', undefined, { entity_id: entityId })}
+          label={t('zigbee_join')}
+        />
       </span>
-    </StyledRowButton>
+    </StyledRow>
   );
 };
+
+/** Zigbee2MQTT's bridge switch, found by its name: one per bridge. */
+export function permitJoinSwitches(hass: { states: Record<string, unknown> }): string[] {
+  return Object.keys(hass.states)
+    .filter(id => id.startsWith('switch.') && id.endsWith('permit_join'))
+    .sort();
+}
 
 /** Whether Home Assistant opens on this dashboard: read, and set, through the integration. */
 function useStartPage(): [boolean | null, (value: boolean) => void] {
@@ -157,7 +173,7 @@ function useStartPage(): [boolean | null, (value: boolean) => void] {
 const SystemPage: React.FC = () => {
   const t = useT();
   const isAdmin = useIsAdmin();
-  const { layout, hidden } = useLayoutContext();
+  const { config: layout, hidden } = useLayoutContext();
   const version = useVersion();
   const notifications = useNotifications();
   const now = useNow();
@@ -168,7 +184,15 @@ const SystemPage: React.FC = () => {
 
   const updates = useIdList(hass =>
     hass.user?.is_admin
-      ? findEntities(hass, hass.states, new Set(), entity => domainOf(entity.entity_id) === 'update' && entity.state === 'on')
+      ? // Update entities are a device's config (entity_category), which isListed
+        // leaves out; every one that is not hidden counts.
+        findEntities(
+          hass,
+          hass.states,
+          new Set(),
+          entity => domainOf(entity.entity_id) === 'update' && entity.state === 'on',
+          isListedDiagnostic
+        )
       : []
   );
   const batteries = useIdList(hass => {
@@ -179,10 +203,8 @@ const SystemPage: React.FC = () => {
   const stats = useIdList(hass =>
     layout.system.stats.length ? layout.system.stats.filter(id => hass.states[id]) : systemStats(hass, hass.states)
   );
-  const people = useIdList(hass =>
-    Object.keys(hass.states)
-      .filter(id => id.startsWith('person.'))
-      .sort()
+  const zigbee = useIdList(hass =>
+    hass.user?.is_admin ? (layout.system.zigbee.length ? layout.system.zigbee.filter(id => hass.states[id]) : permitJoinSwitches(hass)) : []
   );
 
   useEffect(() => {
@@ -270,14 +292,14 @@ const SystemPage: React.FC = () => {
         </StyledSection>
       )}
 
-      {people.length > 0 && (
+      {zigbee.length > 0 && (
         <StyledSection>
           <StyledSectionHead>
-            <h2>{t('people')}</h2>
+            <h2>{t('zigbee')}</h2>
           </StyledSectionHead>
           <StyledList>
-            {people.map(id => (
-              <PersonRow key={id} entityId={id} />
+            {zigbee.map(id => (
+              <PermitJoinRow key={id} entityId={id} />
             ))}
           </StyledList>
         </StyledSection>

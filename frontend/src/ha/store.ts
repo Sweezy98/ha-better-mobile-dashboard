@@ -34,6 +34,13 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Every new `hass`, outside React: for Home Assistant's own elements, which take it as a property. */
+export function subscribeHass(listener: (hass: Hass | null) => void): () => void {
+  const call = () => listener(current);
+  listeners.add(call);
+  return () => listeners.delete(call);
+}
+
 export function useHassSelector<T>(selector: (hass: Hass) => T, fallback: T): T {
   return useSyncExternalStore(subscribe, () => (current ? selector(current) : fallback));
 }
