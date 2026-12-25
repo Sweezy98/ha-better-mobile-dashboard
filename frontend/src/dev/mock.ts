@@ -329,6 +329,20 @@ add(
   devices.miele_dishwasher.config_entries = ['washdata_miele'];
   devices.miele_dishwasher.manufacturer = 'WashData';
 }
+// The house's water meter, priced in the energy dashboard by an entity, and the cost sensor Home Assistant makes for it.
+add(
+  'sensor.water_meter',
+  '310.095',
+  { friendly_name: 'Water meter', device_class: 'water', unit_of_measurement: 'm³', state_class: 'total' },
+  {}
+);
+add('sensor.water_price', '3.454', { friendly_name: 'Water price', device_class: 'monetary', unit_of_measurement: 'EUR/m³' }, {});
+add(
+  'sensor.water_meter_cost',
+  '1.27',
+  { friendly_name: 'Water meter cost', device_class: 'monetary', unit_of_measurement: 'EUR', last_reset: ago(30 * 24 * 60) },
+  {}
+);
 add('switch.zigbee2mqtt_bridge_permit_join', 'off', { friendly_name: 'Zigbee2MQTT Bridge Permit join' }, {});
 add(
   'sensor.washer_operation_state',
@@ -703,6 +717,14 @@ export function createMockHass(listener: (hass: Hass) => void): Hass {
     callService,
     callWS: <T>(message: { type: string; [key: string]: unknown }): Promise<T> => {
       switch (message.type) {
+        case 'energy/get_prefs':
+          return Promise.resolve({
+            energy_sources: [{ type: 'water', stat_energy_from: 'sensor.water_meter', entity_energy_price: 'sensor.water_price' }],
+          } as T);
+        case 'energy/info':
+          return Promise.resolve({ cost_sensors: { 'sensor.water_meter': 'sensor.water_meter_cost' } } as T);
+        case 'recorder/statistic_during_period':
+          return Promise.resolve({ change: message.statistic_id === 'sensor.water_meter_cost' ? 1.27 : 0.367 } as T);
         case 'history/history_during_period':
           return Promise.resolve(history(message.entity_ids as string[]) as T);
         case 'better_mobile_dashboard/save_personal':

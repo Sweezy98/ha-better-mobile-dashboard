@@ -16,16 +16,34 @@ import { shortName } from '../lib/entities';
 import { formatNumber, toNumber } from '../wall/compat';
 import theme from '../theme/theme';
 
+/** How a meter's cost is counted in Home Assistant's energy dashboard: a statistic of its own, or a price. */
+interface Priced {
+  stat_cost?: string | null;
+  entity_energy_price?: string | null;
+  number_energy_price?: number | null;
+}
+
 /** What Home Assistant's energy dashboard is set up with: the meters, by kind. */
 interface EnergyPrefs {
-  energy_sources?: {
+  energy_sources?: ({
     type: string;
-    flow_from?: { stat_energy_from?: string; stat_rate?: string }[];
+    // Before 2026: a grid's meters as lists of flows.
+    flow_from?: ({ stat_energy_from?: string; stat_rate?: string } & Priced)[];
     flow_to?: { stat_energy_to?: string }[];
     stat_energy_from?: string;
     stat_rate?: string;
-  }[];
+  } & Priced)[];
   device_consumption?: { stat_consumption?: string; name?: string }[];
+}
+
+/** A meter's price, as the energy dashboard has it. */
+export interface MeterPrice {
+  /** A statistic counting its cost, set by hand. */
+  statCost?: string;
+  /** An entity with the price per unit. */
+  entity?: string;
+  /** A fixed price per unit. */
+  number?: number;
 }
 
 export interface EnergyMeters {
@@ -33,28 +51,77 @@ export interface EnergyMeters {
   energy: string[];
   water: string[];
   devices: string[];
+  /** The meters that have a price, by their statistic. */
+  prices: Record<string, MeterPrice>;
 }
 
-const isEntity = (id: string | undefined): id is string => Boolean(id) && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id!);
+const isEntity = (id: string | undefined | null): id is string => Boolean(id) && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id!);
+
+function priceOf(item: Priced): MeterPrice | null {
+  const price: MeterPrice = {};
+  if (item.stat_cost) price.statCost = item.stat_cost;
+  if (isEntity(item.entity_energy_price)) price.entity = item.entity_energy_price;
+  if (typeof item.number_energy_price === 'number' && Number.isFinite(item.number_energy_price)) price.number = item.number_energy_price;
+  return Object.keys(price).length ? price : null;
+}
 
 /** The meters of Home Assistant's energy dashboard: what this page shows where the admin chose nothing. */
 export function metersFromPrefs(prefs: EnergyPrefs | null): EnergyMeters {
-  const found: EnergyMeters = { power: [], energy: [], water: [], devices: [] };
+  const found: EnergyMeters = { power: [], energy: [], water: [], devices: [], prices: {} };
+  const meter = (list: string[], id: string | undefined, priced?: Priced) => {
+    if (!isEntity(id) || list.includes(id)) return;
+    list.push(id);
+    const price = priced && priceOf(priced);
+    if (price) found.prices[id] = price;
+  };
   for (const source of prefs?.energy_sources ?? []) {
     if (source.type === 'grid') {
+      // Since 2026 a grid is one source with its meters; before, lists of flows.
+      meter(found.energy, source.stat_energy_from, source);
+      if (isEntity(source.stat_rate) && !found.power.includes(source.stat_rate)) found.power.push(source.stat_rate);
       for (const flow of source.flow_from ?? []) {
-        if (isEntity(flow.stat_energy_from)) found.energy.push(flow.stat_energy_from);
-        if (isEntity(flow.stat_rate)) found.power.push(flow.stat_rate);
+        meter(found.energy, flow.stat_energy_from, flow);
+        if (isEntity(flow.stat_rate) && !found.power.includes(flow.stat_rate)) found.power.push(flow.stat_rate);
       }
     } else if (source.type === 'solar') {
-      if (isEntity(source.stat_energy_from)) found.energy.push(source.stat_energy_from);
+      meter(found.energy, source.stat_energy_from);
       if (isEntity(source.stat_rate)) found.power.push(source.stat_rate);
-    } else if (source.type === 'water' && isEntity(source.stat_energy_from)) {
-      found.water.push(source.stat_energy_from);
+    } else if (source.type === 'water') {
+      meter(found.water, source.stat_energy_from, source);
     }
   }
   for (const device of prefs?.device_consumption ?? []) if (isEntity(device.stat_consumption)) found.devices.push(device.stat_consumption);
   return found;
+}
+
+/**
+ * The statistic that counts each priced meter's cost: its own, or the
+ * sensor Home Assistant's energy integration made for it from its price.
+ */
+export function costStatistics(prices: Record<string, MeterPrice>, costSensors: Record<string, string>): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const [meter, price] of Object.entries(prices)) {
+    const id = price.statCost ?? costSensors[meter];
+    if (id) found[meter] = id;
+  }
+  return found;
+}
+
+/** The energy integration's cost sensors, by the meter each counts the cost of. */
+function useCostSensors(): Record<string, string> {
+  const ready = useHassReady();
+  const [sensors, setSensors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    callWS<{ cost_sensors?: Record<string, string> }>({ type: 'energy/info' })
+      .then(result => alive && setSensors(result.cost_sensors ?? {}))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [ready]);
+  return sensors;
 }
 
 function useEnergyPrefs(): EnergyPrefs | null {
@@ -237,6 +304,12 @@ const StyledTotal = styled.button`
     color: ${({ theme }) => theme.text.secondary};
     margin-left: ${u(0.3)};
   }
+
+  .cost {
+    font-size: ${u(1)};
+    color: ${({ theme }) => theme.text.secondary};
+    font-variant-numeric: tabular-nums;
+  }
 `;
 
 const StyledBars = styled.div`
@@ -278,12 +351,58 @@ const StyledBars = styled.div`
   }
 `;
 
-const Total: React.FC<{ entityId: string; amount: number | undefined; icon: string; tint: string }> = ({
-  entityId,
+/**
+ * What a meter's use today cost: the change of its cost statistic today, as
+ * Home Assistant's energy dashboard counts it. A cost sensor that began
+ * counting only today missed the morning, so there the use today times the
+ * price stands in.
+ */
+export function costToday(
+  amount: number | undefined,
+  counted: number | undefined,
+  startedToday: boolean,
+  price: number | null
+): number | undefined {
+  if (startedToday && amount !== undefined && price !== null) return amount * price;
+  return counted;
+}
+
+const Cost: React.FC<{ costId: string; amount: number | undefined; counted: number | undefined; price: MeterPrice }> = ({
+  costId,
   amount,
-  icon,
-  tint,
+  counted,
+  price,
 }) => {
+  const language = useLanguage();
+  const cost = useEntity(costId);
+  const priceEntity = useEntity(price.entity);
+  const fallbackCurrency = useHassSelector(hass => hass.config.currency ?? 'EUR', 'EUR');
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const reset = Date.parse(String(cost?.attributes.last_reset ?? ''));
+  const perUnit = price.number ?? toNumber(priceEntity?.state) ?? null;
+  const value = costToday(amount, counted, Number.isFinite(reset) && reset > midnight.getTime(), perUnit);
+  if (value === undefined) return null;
+  const unit = String(cost?.attributes.unit_of_measurement ?? '');
+  const currency = /^[A-Z]{3}$/.test(unit) ? unit : fallbackCurrency;
+  let text: string;
+  try {
+    text = new Intl.NumberFormat(language, { style: 'currency', currency }).format(value);
+  } catch {
+    text = `${formatNumber(value, language, 2)} ${currency}`;
+  }
+  return <span className='cost'>{text}</span>;
+};
+
+const Total: React.FC<{
+  entityId: string;
+  amount: number | undefined;
+  icon: string;
+  tint: string;
+  price?: MeterPrice;
+  costId?: string;
+  cost?: number;
+}> = ({ entityId, amount, icon, tint, price, costId, cost }) => {
   const entity = useEntity(entityId);
   const language = useLanguage();
   if (!entity) return null;
@@ -296,6 +415,7 @@ const Total: React.FC<{ entityId: string; amount: number | undefined; icon: stri
         {amount === undefined ? '–' : formatNumber(amount, language, amount < 10 ? 2 : 1)}
         <span className='unit'>{unit}</span>
       </span>
+      {price && costId && <Cost costId={costId} amount={amount} counted={cost} price={price} />}
     </StyledTotal>
   );
 };
@@ -317,7 +437,10 @@ const EnergyPage: React.FC = () => {
   const energy = config.energy.energy.length ? config.energy.energy : auto.energy;
   const water = config.energy.water.length ? config.energy.water : auto.water;
   const devices = auto.devices;
-  const today = useToday([...energy, ...water, ...devices]);
+  const costSensors = useCostSensors();
+  // The prices come from the energy dashboard, so only its own meters have one.
+  const costs = useMemo(() => costStatistics(auto.prices, costSensors), [auto.prices, costSensors]);
+  const today = useToday([...energy, ...water, ...devices, ...Object.values(costs).filter(id => !devices.includes(id))]);
   const units = useHassSelector(hass => devices.map(id => String(hass.states[id]?.attributes.unit_of_measurement ?? '')).join('\n'), '');
   const names = useHassSelector(hass => devices.map(id => shortName(hass.states[id], id)).join('\n'), '');
   const ranked = devices
@@ -349,10 +472,28 @@ const EnergyPage: React.FC = () => {
           </StyledSectionHead>
           <StyledTotals>
             {energy.map(id => (
-              <Total key={id} entityId={id} amount={today[id]} icon='mdi:lightning-bolt' tint={theme.colors.warm} />
+              <Total
+                key={id}
+                entityId={id}
+                amount={today[id]}
+                icon='mdi:lightning-bolt'
+                tint={theme.colors.warm}
+                price={auto.prices[id]}
+                costId={costs[id]}
+                cost={costs[id] ? today[costs[id]] : undefined}
+              />
             ))}
             {water.map(id => (
-              <Total key={id} entityId={id} amount={today[id]} icon='mdi:water' tint={theme.colors.temperature} />
+              <Total
+                key={id}
+                entityId={id}
+                amount={today[id]}
+                icon='mdi:water'
+                tint={theme.colors.temperature}
+                price={auto.prices[id]}
+                costId={costs[id]}
+                cost={costs[id] ? today[costs[id]] : undefined}
+              />
             ))}
           </StyledTotals>
         </StyledSection>
