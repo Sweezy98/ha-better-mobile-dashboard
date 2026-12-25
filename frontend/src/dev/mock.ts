@@ -526,6 +526,7 @@ let config: Config = {
       { entity: 'sensor.next_waste', name: 'Bio', icon: 'mdi:trash-can', when: 'soon', days: 2, color: 'green' },
       { entity: 'binary_sensor.garage_door', name: '', icon: '', when: 'on', days: 2, color: 'orange' },
     ],
+    web: [{ name: 'Webcam', url: '/mock-camera.svg', ratio: 50 }],
     travel: { ...DEFAULT_CONFIG.home.travel, entity: 'sensor.home_to_work', name: 'To work' },
   },
   media: {

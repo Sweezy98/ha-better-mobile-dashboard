@@ -9,7 +9,7 @@
 export const PAGES = ['home', 'rooms', 'climate', 'security', 'media', 'intercom', 'energy', 'system'] as const;
 export type PageId = (typeof PAGES)[number];
 
-export const HOME_SECTIONS = ['glance', 'travel', 'quick_actions', 'favorites', 'appliances'] as const;
+export const HOME_SECTIONS = ['glance', 'travel', 'quick_actions', 'favorites', 'appliances', 'web'] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
 export const CHIPS = ['people', 'alarm', 'openings', 'lights', 'media', 'updates', 'batteries', 'notifications'] as const;
@@ -63,6 +63,8 @@ export interface Config {
     weather: string;
     outside: string[];
     travel: Travel;
+    /** Web pages in a frame, a webcam's say. */
+    web: WebPage[];
     /** What a user who never changed theirs starts with. */
     quick_actions: string[];
     quick_action_names: Record<string, string>;
@@ -80,6 +82,14 @@ export interface Config {
   system: { stats: string[]; zigbee: string[] };
   battery_threshold: number;
   confirm_unlock: boolean;
+}
+
+export interface WebPage {
+  name: string;
+  /** Home Assistant's own (`/local/...`) or a full address. */
+  url: string;
+  /** Its height, in percent of its width, as Home Assistant's webpage card has it: 56 is 16:9. */
+  ratio: number;
 }
 
 export interface Personal {
@@ -111,6 +121,7 @@ export const DEFAULT_CONFIG: Config = {
     weather: '',
     outside: [],
     travel: { entity: '', name: '', map_url: '', maps_api_key: '', work_zone: '', work_address: '' },
+    web: [],
     quick_actions: [],
     quick_action_names: {},
     favorites: [],

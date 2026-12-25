@@ -11,6 +11,7 @@ import BetterLightingCard from '../components/tiles/BetterLightingCard';
 import { isRoomLight } from '../wall/betterLighting';
 import { StyledColumn, tileGrid } from '../components/base/ui';
 import ApplianceTile from '../components/tiles/ApplianceTile';
+import WebCard from '../components/cards/WebCard';
 import { useAppliances } from '../hooks/useAppliances';
 import { outsideInCard, pickWeather } from '../components/weather/outside';
 import { useOutside } from '../hooks/useOutside';
@@ -313,6 +314,16 @@ const HomePage: React.FC = () => {
       </SectionFrame>
     ),
     appliances: <Appliances />,
+    // A page of its own, in a frame: a webcam, say. One alone goes by its own name.
+    web: config.home.web.length ? (
+      <SectionFrame id='web' title={config.home.web.length === 1 && config.home.web[0].name ? config.home.web[0].name : undefined}>
+        <StyledColumn>
+          {config.home.web.map((page, index) => (
+            <WebCard key={`${index}-${page.url}`} page={page} />
+          ))}
+        </StyledColumn>
+      </SectionFrame>
+    ) : null,
   };
 
   return (

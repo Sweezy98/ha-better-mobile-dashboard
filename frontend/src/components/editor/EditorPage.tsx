@@ -8,7 +8,7 @@ import { callWS, useHassSelector } from '../../ha/store';
 import { useNarrow } from '../../panel/mode';
 import { useT } from '../../lib/i18n';
 import { PreviewProvider, useLayoutContext } from '../../layout/LayoutProvider';
-import { DEFAULT_CONFIG, PAGES, type Cinema, type Config, type StatusBadge } from '../../layout/types';
+import { DEFAULT_CONFIG, PAGES, type Cinema, type Config, type StatusBadge, type WebPage } from '../../layout/types';
 import { move, toggleIn } from '../../layout/order';
 import { PAGE_ICONS } from '../app/BottomNav';
 import { orderedAreas } from '../../lib/entities';
@@ -605,6 +605,51 @@ const HomeScreen: React.FC<ScreenProps> = ({ draft, set }) => {
           />
           <TextField label={t('editor_work_address')} value={travel.work_address} onChange={work_address => setTravel({ work_address })} />
         </StyledRow>
+      </section>
+      <section>
+        <h2>{t('section_web')}</h2>
+        <p className='hint'>{t('editor_web_hint')}</p>
+        {home.web.map((page, index) => {
+          const change = (patch: Partial<WebPage>) =>
+            setHome({ web: home.web.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
+          return (
+            <div className='item' key={index}>
+              <div className='item-head'>
+                <span>{page.name || page.url || t('section_web')}</span>
+                <ListControls
+                  index={index}
+                  length={home.web.length}
+                  onMove={to => setHome({ web: moveIndex(home.web, index, to) })}
+                  onRemove={() => setHome({ web: home.web.filter((_, i) => i !== index) })}
+                />
+              </div>
+              <TextField
+                label={t('editor_web_url')}
+                type='url'
+                value={page.url}
+                placeholder='/local/webcam.html'
+                onChange={url => change({ url })}
+              />
+              <StyledRow>
+                <TextField label={t('editor_name')} value={page.name} onChange={name => change({ name })} />
+                <NumberField
+                  label={t('editor_web_ratio')}
+                  hint={t('editor_web_ratio_hint')}
+                  value={page.ratio}
+                  min={10}
+                  max={200}
+                  unit='%'
+                  onChange={ratio => change({ ratio })}
+                />
+              </StyledRow>
+            </div>
+          );
+        })}
+        {home.web.length < 6 && (
+          <StyledButton type='button' onClick={() => setHome({ web: [...home.web, { name: '', url: '', ratio: 56 }] })}>
+            {t('editor_add_web')}
+          </StyledButton>
+        )}
       </section>
       <section>
         <h2>{t('editor_defaults')}</h2>

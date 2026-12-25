@@ -40,7 +40,14 @@ PAGES: Final = (
 )
 
 # The blocks of the home page, top to bottom.
-HOME_SECTIONS: Final = ("glance", "travel", "quick_actions", "favorites", "appliances")
+HOME_SECTIONS: Final = (
+    "glance",
+    "travel",
+    "quick_actions",
+    "favorites",
+    "appliances",
+    "web",
+)
 
 # The chips under the home page's title, left to right.
 CHIPS: Final = (
@@ -64,6 +71,7 @@ MAX_OPENINGS: Final = 100
 MAX_URL: Final = 2000
 MAX_STATUS: Final = 12
 MAX_CINEMAS: Final = 4
+MAX_WEB: Final = 6
 MAX_OPTIONS_BYTES: Final = 32_000
 MAX_SCENES: Final = 64
 
@@ -105,6 +113,31 @@ def _url(value: Any) -> str:
     if text.startswith(("/", "http://", "https://", "media-source://")):
         return text[:MAX_URL]
     return ""
+
+
+def _web(value: Any) -> list[dict[str, Any]]:
+    """Web pages on the home page, a webcam's say, each in a frame.
+
+    An address of Home Assistant's own (``/local/...``) or a full one, and its
+    height as a share of its width in percent, as Home Assistant's webpage
+    card has it -- 56 is 16:9.
+    """
+    result: list[dict[str, Any]] = []
+    for item in value if isinstance(value, list) else []:
+        item = _dict(item)
+        url = _url(item.get("url"))
+        if not url or url.startswith("media-source://"):
+            continue
+        result.append(
+            {
+                "name": _text(item.get("name"), 40),
+                "url": url,
+                "ratio": _int(item.get("ratio"), 56, 10, 200),
+            }
+        )
+        if len(result) >= MAX_WEB:
+            break
+    return result
 
 
 def _entity(value: Any) -> str:
@@ -373,6 +406,8 @@ def normalize_config(raw: Any) -> dict[str, Any]:
                 "work_zone": _entity(travel.get("work_zone")),
                 "work_address": _text(travel.get("work_address"), 200),
             },
+            # Web pages in a frame: a webcam, say.
+            "web": _web(home.get("web")),
             # What a user who never changed theirs starts with.
             "quick_actions": personal["quick_actions"],
             "quick_action_names": personal["quick_action_names"],

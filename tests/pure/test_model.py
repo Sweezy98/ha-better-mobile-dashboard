@@ -254,3 +254,29 @@ def test_plug_appliances_of_old_are_dropped() -> None:
         {"plug_appliances": [{"id": "dishwasher", "power": "sensor.plug_power"}]}
     )
     assert "plug_appliances" not in config
+
+
+def test_web_pages_keep_an_address_and_a_height() -> None:
+    config = model.normalize_config(
+        {
+            "home": {
+                "web": [
+                    {
+                        "name": " Webcam ",
+                        "url": "/local/webcam/webcam.html",
+                        "ratio": 50,
+                    },
+                    {"url": "https://example.com/cam", "ratio": True},
+                    {"url": "javascript:alert(1)"},
+                    {"url": "media-source://media_source/local/x.png"},
+                    {"name": "far too tall", "url": "/local/x.html", "ratio": 900},
+                ]
+            }
+        }
+    )
+    assert config["home"]["web"] == [
+        {"name": "Webcam", "url": "/local/webcam/webcam.html", "ratio": 50},
+        {"name": "", "url": "https://example.com/cam", "ratio": 56},
+        {"name": "far too tall", "url": "/local/x.html", "ratio": 200},
+    ]
+    assert model.normalize_config({})["home"]["web"] == []

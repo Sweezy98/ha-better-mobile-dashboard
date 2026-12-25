@@ -67,6 +67,8 @@ app never presses a tile behind the bar.
 - **Appliances**: the dishwasher, washer and dryer (Home Connect), drawn as themselves — off, or
   with the program and how long it has left. One that is not smart comes in too, from WashData
   and the smart plug in front of it — see *Appliances behind a smart plug* below.
+- **Webcams and pages**: a web page in a frame, a webcam's say — set in the editor with its address
+  and height, as Home Assistant's webpage card has it; full screen with a tap.
 
 ### Rooms
 
