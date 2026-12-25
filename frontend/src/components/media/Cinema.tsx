@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { u } from '../../theme/theme';
 import { card, pressable } from '../../theme/glass';
@@ -17,6 +17,7 @@ import type { Cinema } from '../../layout/types';
 import {
   activePlayer,
   appIcon,
+  audioSensors,
   denonDb,
   formatPlayTime,
   mediaConfig,
@@ -29,6 +30,7 @@ import {
   presetCalls,
   volumeIcon,
   volumeInDb,
+  type AudioSensor,
   type MediaConfig,
   type MediaDevice,
   type MediaPreset,
@@ -36,6 +38,9 @@ import {
 import { formatNumber } from '../../wall/support';
 import theme from '../../theme/theme';
 import { hasIconSet, loadIconSets, useIconSetsVersion } from '../../lib/iconSets';
+import { SUBS, speakerStates } from '../../wall/speakers';
+import { useImageUrl } from '../../hooks/useImageUrl';
+import SpeakerRoom from './SpeakerRoom';
 
 /** The brand icon sets there are, of those app names are known in; loaded with the dashboard's resources if need be. */
 function useIconSets(): string[] {
@@ -479,6 +484,88 @@ const Reading: React.FC<{ entityId: string; label: string }> = ({ entityId, labe
  * inputs to start, the devices with their power, the subwoofers, and the
  * receiver's sound settings.
  */
+/** A reading worth taking: not "unknown" in any case, nor a blank. */
+const reading = (state: string | undefined) => {
+  const text = state?.trim();
+  return text && !['unknown', 'unavailable', 'none'].includes(text.toLowerCase()) ? text : undefined;
+};
+
+/**
+ * The speakers in the room as the wall dashboard draws them, each lit
+ * while the receiver plays through it: what it renders (its sound mode)
+ * and what the source brings, the subwoofers whose outlets are off dark.
+ */
+const CinemaRoom: React.FC<{ config: MediaConfig }> = ({ config }) => {
+  const sensorsText = useHassSelector(
+    hass => JSON.stringify(audioSensors(config.volume, hass.entities as Parameters<typeof audioSensors>[1], hass.devices)),
+    '{}'
+  );
+  const sensors = useMemo(() => JSON.parse(sensorsText) as Partial<Record<AudioSensor, string>>, [sensorsText]);
+  const receiver = useEntity(config.volume || undefined);
+  const modeOverride = useEntity(config.modeEntity || undefined);
+  const modeInfo = useEntity(sensors.modeInfo);
+  const soundMode = useEntity(sensors.soundMode);
+  const format = useEntity(config.formatEntity || sensors.format);
+  const subOutput = useEntity(config.subOutput || sensors.subOutput);
+  const tv = useEntity(config.tvEntity || undefined);
+  const activeId = useActive(config);
+  const active = useEntity(activeId);
+  // The subwoofers whose outlets are off, as one text so the room redraws when that changes.
+  const unpowered = useHassSelector(
+    hass =>
+      config.switches
+        .filter(item => hass.states[item.entity]?.state === 'off')
+        .flatMap(item => item.subs)
+        .join(' '),
+    ''
+  );
+  const picture = useImageUrl(config.screen === 'image' ? config.screenImage : '', '');
+  if (!config.layout) return null;
+  const attributes = (receiver?.attributes ?? {}) as Record<string, unknown>;
+  const sound = {
+    on: playerOn(receiver),
+    mode:
+      reading(modeOverride?.state) ??
+      reading(modeInfo?.state) ??
+      (attributes.sound_mode_raw as string | undefined) ??
+      (attributes.sound_mode as string | undefined) ??
+      reading(soundMode?.state),
+    format: reading(format?.state),
+  };
+  // The receiver's own sub output switched off silences every sub, whatever powers them.
+  const off = [...unpowered.split(' ').filter(Boolean), ...(subOutput?.state === 'off' ? SUBS : [])];
+  const tvOn = config.tvEntity ? playerOn(tv) : sound.on;
+  const art =
+    config.screen === 'art' && tvOn && activeId && !config.noArt.includes(activeId) ? playerPicture(active?.attributes ?? {}) : undefined;
+  const hass = getHass();
+  const artUrl = art && art.startsWith('/') && hass?.hassUrl ? hass.hassUrl(art) : art;
+  const screen = !tvOn ? undefined : config.screen === 'art' ? artUrl : config.screen === 'image' ? picture : undefined;
+  return (
+    <StyledRoomWrap>
+      <SpeakerRoom
+        layout={config.layout}
+        mounts={config.mounts}
+        sofa={config.sofa}
+        states={speakerStates(config.layout, sound, off)}
+        on={tvOn}
+        listener={config.listener ? (config.sleeps && !sound.on && !tvOn ? 'asleep' : 'awake') : null}
+        screenScale={config.screenScale}
+        screenFit={config.screenFit}
+        movable={config.roomMovable}
+        walls={config.walls}
+        screen={screen || undefined}
+      />
+    </StyledRoomWrap>
+  );
+};
+
+/** The room as wide as the sheet, as tall as the drawing then is. */
+const StyledRoomWrap = styled.div`
+  > figure svg {
+    height: auto;
+  }
+`;
+
 export const CinemaSheet: React.FC<{ index: number }> = ({ index }) => {
   const t = useT();
   const cinema = useConfig().media.cinemas[index];
@@ -555,6 +642,13 @@ export const CinemaSheet: React.FC<{ index: number }> = ({ index }) => {
               <Preset key={preset.id} preset={preset} />
             ))}
           </StyledGrid>
+        </>
+      )}
+
+      {config.layout && (
+        <>
+          <StyledLabel>{t('media_speakers')}</StyledLabel>
+          <CinemaRoom config={config} />
         </>
       )}
 

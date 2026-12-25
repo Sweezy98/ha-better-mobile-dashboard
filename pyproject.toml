@@ -1,6 +1,6 @@
 [project]
 name = "better-mobile-dashboard"
-version = "0.2.15"
+version = "0.2.16"
 description = "A Home Assistant dashboard for phones, built from your areas and devices, served by its own integration"
 # Home Assistant 2026.3 -- the oldest release this integration supports, the
 # first to read brand images from the component -- requires Python 3.14.2.

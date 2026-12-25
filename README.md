@@ -101,8 +101,8 @@ its own page.
 
 ### Media
 
-The home cinema as the wall dashboard has it (apps and inputs, volume in dB, devices,
-subwoofers, sound modes), Music Assistant with its queue, library and search, and every other
+The home cinema as the wall dashboard has it (apps and inputs, volume in dB, the speakers in
+the room in 3D, lit while they play, devices, subwoofers, sound modes), Music Assistant with its queue, library and search, and every other
 player.
 
 

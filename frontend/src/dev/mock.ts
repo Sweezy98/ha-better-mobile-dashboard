@@ -547,6 +547,10 @@ let config: Config = {
             id: `s${index}`,
             entity,
           })),
+          speakers: '5.1.2',
+          sofa: 'l_left',
+          listener: true,
+          room_movable: true,
           devices: ['media_player.living_room_speaker', 'light.living_room_floor_lamp'].map((entity, index) => ({
             id: `d${index}`,
             entity,
