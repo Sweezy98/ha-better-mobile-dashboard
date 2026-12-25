@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 import { u } from '../../theme/theme';
 import { card, glass, pressable } from '../../theme/glass';
 
@@ -49,11 +49,20 @@ export const StyledEmpty = styled.p`
   color: ${({ theme }) => theme.text.secondary};
 `;
 
-/** Tiles two to a row on a phone, more on anything wider. */
-export const StyledTileGrid = styled.div`
+/**
+ * The one grid every card sits in: two to a row on a phone, more on anything
+ * wider -- and always the same columns, so a card in one section is as wide
+ * as a card in the next, however many each has.
+ */
+export const tileGrid = css`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(${u(14.5)}, 1fr));
   gap: ${u(0.9)};
+`;
+
+/** Tiles two to a row on a phone, more on anything wider. */
+export const StyledTileGrid = styled.div`
+  ${tileGrid}
 `;
 
 /** A row that scrolls sideways, edge to edge, its items snapping into place. */

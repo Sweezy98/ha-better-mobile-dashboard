@@ -21,7 +21,7 @@ Home Assistant.
   <img src="images/screenshots/home.jpg" width="200" alt="Home">
   <img src="images/screenshots/rooms.jpg" width="200" alt="Rooms">
   <img src="images/screenshots/room.jpg" width="200" alt="A room">
-  <img src="images/screenshots/sheet.jpg" width="200" alt="A light's details">
+  <img src="images/screenshots/sheet.jpg" width="200" alt="A Better Lighting room's details">
 </p>
 <p>
   <img src="images/screenshots/climate.jpg" width="200" alt="Climate">
@@ -65,7 +65,8 @@ devices come grouped — its **Better Lighting** rooms first, two side by side, 
 dashboard (brightness, scenes, presence, night, by hand, the countdown, back to adaptive); a
 room with one is named as the room, with two or more each by its own name. Then lights (with
 **All on / All off**), climate, covers (with what **Adaptive Cover Pro** is doing and *back to automatic*),
-**Home Connect** appliances, switches, security, cameras, the rest. Its temperature and
+**Home Connect** appliances, switches, security, cameras, the rest — every card in one grid,
+the same width in every section. Its temperature and
 humidity are graphs from the room's own climate sensor; media, scenes and other readings are
 left to their own pages. Names lose the
 room's name in front: *Ceiling light*, not *Living room ceiling light*. Devices without an area
@@ -121,9 +122,12 @@ A **tap** does the obvious thing: switches a light or a plug, runs a scene, open
 cover, opens a thermostat or a player. A **long press** opens the device's details in a sheet
 from the bottom:
 
-- a light's on/off, brightness, colour temperature and colours; a cover's open / stop / close and
-  position; a fan's speed; a lock; options and numbers; a vacuum's start, pause and dock; a
-  sensor's last day as a graph; a thermostat, player, alarm or camera as its full card;
+- a light as Home Assistant's own dialog has it, and the wall dashboard: one tall column for
+  brightness, colour (a wheel) or white, a switch between them under it, favourite colours, and
+  a group's lamps each on its own row. A **Better Lighting** room adds why it is lit as it is —
+  presence, night, by hand, the countdown, *back to adaptive* — and its scenes, one tap each;
+- a cover's open / stop / close and position; a fan's speed; a lock; options and numbers; a
+  vacuum's start, pause and dock; a sensor's last day as a graph; a thermostat, player, alarm or camera as its full card;
 - **Favorite**, **Add to quick actions**, **Hide** (admins) — and **More details**,
   which opens Home Assistant's own dialog with history, settings and every attribute.
 

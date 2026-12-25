@@ -5,7 +5,7 @@ import { card, pressable } from '../theme/glass';
 import { PageHeader, StyledPage } from '../components/app/PageFrame';
 import Icon from '../components/base/Icon';
 import Sparkline from '../components/base/Sparkline';
-import { StyledEmpty, StyledSection, StyledSectionHead } from '../components/base/ui';
+import { StyledEmpty, StyledSection, StyledSectionHead, tileGrid } from '../components/base/ui';
 import { callWS, useEntity, useHassReady, useHassSelector, useLanguage } from '../ha/store';
 import { useHistory } from '../hooks/useHistory';
 import { useNow } from '../hooks/useNow';
@@ -202,9 +202,7 @@ const PowerCard: React.FC<{ entityId: string }> = ({ entityId }) => {
 };
 
 const StyledTotals = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(${u(14)}, 1fr));
-  gap: ${u(0.8)};
+  ${tileGrid}
 `;
 
 const StyledTotal = styled.button`

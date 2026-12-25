@@ -7,7 +7,7 @@ import Icon from '../components/base/Icon';
 import Tile, { onColorOf } from '../components/tiles/Tile';
 import { TravelCard } from '../components/travel/Travel';
 import { CoverTile } from '../components/cover/Cover';
-import { StyledColumn } from '../components/base/ui';
+import { StyledColumn, tileGrid } from '../components/base/ui';
 import ApplianceTile from '../components/tiles/ApplianceTile';
 import { useAppliances } from '../hooks/useAppliances';
 import { outsideInCard, pickWeather } from '../components/weather/outside';
@@ -116,9 +116,7 @@ const SectionFrame: React.FC<{
 };
 
 const StyledOutside = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(${u(14)}, 1fr));
-  gap: ${u(0.8)};
+  ${tileGrid}
 `;
 
 /** The weather, and the house's own sensors outside: nothing of the rooms. */

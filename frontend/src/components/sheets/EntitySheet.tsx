@@ -15,9 +15,11 @@ import type { HassEntity } from '../../ha/types';
 import { useHistory } from '../../hooks/useHistory';
 import { useNow } from '../../hooks/useNow';
 import { useT } from '../../lib/i18n';
-import { brightnessPercent, formatNumber, formatState, relativeTime, toNumber } from '../../lib/format';
-import { domainOf, isActive, isRunnable, isToggleable, namePrefixes, shortName } from '../../lib/entities';
-import { openMoreInfo, setBrightness, supports, toggle } from '../../lib/actions';
+import { formatNumber, formatState, relativeTime, toNumber } from '../../lib/format';
+import { areaIdOf, domainOf, isActive, isRunnable, isToggleable, namePrefixes, shortName } from '../../lib/entities';
+import { roomLightArea } from '../../lib/controlled';
+import LightPanel from '../light/LightPanel';
+import { openMoreInfo, supports, toggle } from '../../lib/actions';
 import { useLayoutContext } from '../../layout/LayoutProvider';
 import { toggleIn } from '../../layout/order';
 import { onColorOf } from '../tiles/Tile';
@@ -75,83 +77,6 @@ const StyledRow = styled.div`
 const StyledGraph = styled.div`
   margin: 0 ${u(-1.6)};
 `;
-
-const COLOR_PRESETS = ['#ffb43c', '#ffe2b8', '#d6e6ff', '#ff5a5a', '#5fce7e', '#4aa8e0', '#b388ff', '#e57bd8'];
-
-const LightControls: React.FC<{ entity: HassEntity }> = ({ entity }) => {
-  const t = useT();
-  const id = entity.entity_id;
-  const modes = (entity.attributes.supported_color_modes as string[] | undefined) ?? [];
-  const dimmable = modes.some(mode => mode !== 'onoff');
-  const temperature = modes.includes('color_temp');
-  const colour = modes.some(mode => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(mode));
-  const minK = toNumber(entity.attributes.min_color_temp_kelvin) ?? 2000;
-  const maxK = toNumber(entity.attributes.max_color_temp_kelvin) ?? 6500;
-  const kelvin = toNumber(entity.attributes.color_temp_kelvin) ?? Math.round((minK + maxK) / 2);
-  const color = onColorOf(id, entity.attributes);
-  return (
-    <>
-      <StyledRow>
-        <span>{t('on')}</span>
-        <Switch checked={entity.state === 'on'} onChange={() => void toggle(id)} label={t('on')} />
-      </StyledRow>
-      {dimmable && (
-        <>
-          <StyledLabel>{t('brightness')}</StyledLabel>
-          <Slider
-            value={brightnessPercent(entity)}
-            height={5}
-            exclusive
-            color={entity.state === 'on' ? color : 'rgba(255,255,255,0.2)'}
-            label={<span>{brightnessPercent(entity)}%</span>}
-            onChange={value => void setBrightness(id, value)}
-            ariaLabel={t('brightness')}
-          />
-        </>
-      )}
-      {temperature && (
-        <>
-          <StyledLabel>{t('color_temp')}</StyledLabel>
-          <div style={{ '--slider-color': 'transparent' } as React.CSSProperties}>
-            <div style={{ borderRadius: 999, background: 'linear-gradient(to right, #ffa24d, #fff1dc, #cfe0ff)' }}>
-              <Slider
-                value={kelvin}
-                min={minK}
-                max={maxK}
-                step={50}
-                height={3.4}
-                exclusive
-                color='rgba(0,0,0,0.18)'
-                label={<span>{kelvin} K</span>}
-                onChange={value => void callService('light', 'turn_on', { color_temp_kelvin: value }, { entity_id: id })}
-                ariaLabel={t('color_temp')}
-              />
-            </div>
-          </div>
-        </>
-      )}
-      {colour && (
-        <>
-          <StyledLabel>{t('color')}</StyledLabel>
-          <StyledSegments>
-            {COLOR_PRESETS.map(preset => (
-              <button
-                key={preset}
-                type='button'
-                aria-label={preset}
-                style={{ width: 'calc(var(--u) * 3.2)', padding: 0, background: preset, borderColor: 'transparent' }}
-                onClick={() => {
-                  const [r, g, b] = [1, 3, 5].map(i => parseInt(preset.slice(i, i + 2), 16));
-                  void callService('light', 'turn_on', { rgb_color: [r, g, b] }, { entity_id: id });
-                }}
-              />
-            ))}
-          </StyledSegments>
-        </>
-      )}
-    </>
-  );
-};
 
 const CoverControls: React.FC<{ entity: HassEntity }> = ({ entity }) => {
   const t = useT();
@@ -314,7 +239,7 @@ function controlsFor(entity: HassEntity): React.ReactNode {
   const domain = domainOf(entity.entity_id);
   switch (domain) {
     case 'light':
-      return <LightControls entity={entity} />;
+      return null;
     case 'cover':
     case 'valve':
       return <CoverControls entity={entity} />;
@@ -365,8 +290,13 @@ const EntitySheet: React.FC<{ entityId: string; onClose: () => void }> = ({ enti
   const now = useNow();
   const { personal, updatePersonal, setHidden, hidden } = useLayoutContext();
   const prefixes = useHassSelector(hass => namePrefixes(entityId, hass).join('\u0000'), '');
-  const area = prefixes.split('\u0000')[0];
+  // Its room: its own area, or -- for a Better Lighting room, which has none -- where its lamps are.
+  const area = useHassSelector(hass => {
+    const id = domainOf(entityId) === 'light' ? roomLightArea(entityId, hass.states, hass) : areaIdOf(entityId, hass);
+    return id ? (hass.areas[id]?.name ?? '') : '';
+  }, '');
   const domain = domainOf(entityId);
+  const light = domain === 'light' && entity ? <LightPanel entity={entity} area={area} /> : null;
   const color = onColorOf(entityId, entity?.attributes, entity?.state);
   const active = isActive(entity);
   const favorite = personal.favorites.includes(entityId);
@@ -391,12 +321,15 @@ const EntitySheet: React.FC<{ entityId: string; onClose: () => void }> = ({ enti
       }
       title={
         <>
-          {shortName(entity, entityId, prefixes.split('\u0000'))}
-          {area && <div style={{ fontSize: 'calc(var(--u) * 0.95)', fontWeight: 400, color: theme.text.secondary }}>{area}</div>}
+          {shortName(entity, entityId, [area, ...prefixes.split('\u0000')])}
+          {/* A Better Lighting room is named as its room: no need to say it twice. */}
+          {area && area !== shortName(entity, entityId, [area, ...prefixes.split('\u0000')]) && (
+            <div style={{ fontSize: 'calc(var(--u) * 0.95)', fontWeight: 400, color: theme.text.secondary }}>{area}</div>
+          )}
         </>
       }
     >
-      {card ?? (
+      {card ?? light ?? (
         <StyledHero>
           <div className='state' style={active ? { color } : undefined}>
             {stateText}
@@ -405,7 +338,7 @@ const EntitySheet: React.FC<{ entityId: string; onClose: () => void }> = ({ enti
         </StyledHero>
       )}
       {!card && entity && controlsFor(entity)}
-      {!card && entity && !controlsFor(entity) && (isToggleable(entityId) || isRunnable(entityId)) && (
+      {!card && !light && entity && !controlsFor(entity) && (isToggleable(entityId) || isRunnable(entityId)) && (
         <StyledPill type='button' $tint={color} onClick={() => void toggle(entityId)}>
           <Icon className='icon' icon={isRunnable(entityId) ? 'mdi:play' : 'mdi:power'} />
           {isRunnable(entityId) ? '' : active ? t('off') : t('on')}

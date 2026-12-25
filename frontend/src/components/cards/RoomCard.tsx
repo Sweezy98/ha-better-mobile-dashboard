@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { u } from '../../theme/theme';
 import { card, pressable } from '../../theme/glass';
 import Icon from '../base/Icon';
+import { tileGrid } from '../base/ui';
 import { getHass, useEntity, useHassSelector } from '../../ha/store';
 import { parseSummary, roomLightIds, roomSummaryKey } from '../../lib/summary';
 import { turn } from '../../lib/actions';
@@ -134,9 +135,7 @@ const StyledRoom = styled.div`
 
 /** The rooms of one floor: two square-ish tiles a row, all one size. */
 export const StyledRoomList = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(${u(14.5)}, 1fr));
-  gap: ${u(0.9)};
+  ${tileGrid}
 `;
 
 const Reading: React.FC<{ entityId: string }> = ({ entityId }) => {

@@ -1,11 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import styled from 'styled-components';
-import { u } from '../theme/theme';
 import { PageHeader, StyledPage } from '../components/app/PageFrame';
 import RoomCard, { StyledRoomList } from '../components/cards/RoomCard';
 import Tile from '../components/tiles/Tile';
 import BetterLightingCard from '../components/tiles/BetterLightingCard';
-import { StyledColumn } from '../components/base/ui';
+import { StyledColumn, tileGrid } from '../components/base/ui';
 import ApplianceTile from '../components/tiles/ApplianceTile';
 import { CoverTile } from '../components/cover/Cover';
 import { useAppliances } from '../hooks/useAppliances';
@@ -28,9 +27,7 @@ import { pushBack } from '../lib/back';
 import theme from '../theme/theme';
 
 const StyledGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(${u(14.5)}, 1fr));
-  gap: ${u(0.9)};
+  ${tileGrid}
 `;
 
 /**
@@ -59,9 +56,7 @@ const ROOM_GROUPS = GROUPS.filter(group => group !== 'media' && group !== 'scene
 
 /** The room's temperature and humidity, side by side, each with its last day as a graph. */
 const StyledClimate = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(${u(14)}, 1fr));
-  gap: ${u(0.9)};
+  ${tileGrid}
 `;
 
 /** A graph card named for what it reads: in a room, the room's name says nothing. */

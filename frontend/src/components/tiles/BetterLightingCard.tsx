@@ -279,7 +279,7 @@ const StyledSceneList = styled.div`
   }
 `;
 
-const BADGES: Record<RoomBadge, { icon: string; label: Parameters<T>[0] }> = {
+export const BADGES: Record<RoomBadge, { icon: string; label: Parameters<T>[0] }> = {
   presence: { icon: 'mdi:motion-sensor', label: 'bl_presence' },
   nobody: { icon: 'mdi:motion-sensor-off', label: 'bl_nobody' },
   night: { icon: 'mdi:weather-night', label: 'bl_night' },
@@ -291,7 +291,7 @@ const BADGES: Record<RoomBadge, { icon: string; label: Parameters<T>[0] }> = {
 const IDLE = new Set(['off', 'closed', 'idle', 'unavailable', 'unknown', '']);
 
 /** The room's scene select: on the same device as its light, as Better Lighting makes it. */
-function useRoomSelect(lightId: string): string | undefined {
+export function useRoomSelect(lightId: string): string | undefined {
   return useHassSelector(hass => {
     const device = hass.entities[lightId]?.device_id;
     if (!device) return undefined;
@@ -299,7 +299,7 @@ function useRoomSelect(lightId: string): string | undefined {
   }, undefined);
 }
 
-const Countdown: React.FC<{ offAt: string }> = ({ offAt }) => {
+export const Countdown: React.FC<{ offAt: string }> = ({ offAt }) => {
   const t = useT();
   const now = useNow(1000);
   const seconds = secondsUntilOff(offAt, now);
@@ -312,7 +312,7 @@ const Countdown: React.FC<{ offAt: string }> = ({ offAt }) => {
   );
 };
 
-const ExtraButton: React.FC<{ entityId: string }> = ({ entityId }) => {
+export const ExtraButton: React.FC<{ entityId: string }> = ({ entityId }) => {
   const entity = useEntity(entityId);
   if (!entity) return null;
   const on = !IDLE.has(entity.state);
