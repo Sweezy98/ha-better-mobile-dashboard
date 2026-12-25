@@ -204,9 +204,14 @@ export const RoomDetail: React.FC<{ areaId: string | null; title?: string; onBac
           ))}
         </StyledClimate>
       )}
-      {roomLights.map(id => (
-        <BetterLightingCard key={id} entityId={id} name={area?.name} />
-      ))}
+      {roomLights.length > 0 && (
+        <StyledGrid>
+          {/* Alone it is the room's light, named as the room; two or more go by their own names. */}
+          {roomLights.map(id => (
+            <BetterLightingCard key={id} entityId={id} name={roomLights.length === 1 ? area?.name : undefined} />
+          ))}
+        </StyledGrid>
+      )}
       {ROOM_GROUPS.filter(group => byGroup.has(group)).map(group => (
         <StyledSection key={group}>
           <StyledSectionHead>

@@ -31,6 +31,7 @@ const StyledCard = styled.div`
   padding: ${u(1)};
   cursor: pointer;
   touch-action: manipulation;
+  container-type: inline-size;
 
   .head {
     display: flex;
@@ -140,6 +141,17 @@ const StyledCard = styled.div`
     border-radius: ${u(1.6)};
   }
 
+  .extras {
+    flex: none;
+    display: flex;
+    gap: ${u(0.5)};
+  }
+
+  .extras:empty,
+  .scenes .extras {
+    display: none;
+  }
+
   .scene {
     display: flex;
     align-items: center;
@@ -168,6 +180,62 @@ const StyledCard = styled.div`
 
   button:disabled {
     opacity: 0.4;
+  }
+
+  /* Half a phone's width, beside another: the scene alone, picked from its
+     list, and the room's buttons a little smaller. */
+  @container (max-width: 240px) {
+    .scenes > .round {
+      display: none;
+    }
+
+    /* The room's own buttons beside the scene, clear of the name and countdown. */
+    &[data-scenes='true'] .head .extras {
+      display: none;
+    }
+
+    .scenes {
+      display: flex;
+    }
+
+    .scene {
+      flex: 1;
+    }
+
+    .scenes .extras {
+      display: flex;
+    }
+
+    .scenes .extras:empty {
+      display: none;
+    }
+
+    .scenes .extras .round {
+      width: ${u(3.2)};
+      height: ${u(3.2)};
+      font-size: ${u(1.45)};
+    }
+
+    .scene {
+      padding: 0 ${u(0.8)};
+      gap: ${u(0.4)};
+    }
+
+    .head .round {
+      width: ${u(2.8)};
+      height: ${u(2.8)};
+      font-size: ${u(1.3)};
+    }
+
+    .power {
+      gap: ${u(0.7)};
+    }
+
+    .icon {
+      width: ${u(3)};
+      height: ${u(3)};
+      font-size: ${u(1.4)};
+    }
   }
 `;
 
@@ -338,6 +406,30 @@ const BetterLightingCard: React.FC<{ entityId: string; name?: string }> = ({ ent
   };
   // Its own controls do their own thing; anywhere else switches the room.
   const own = { onPointerDown: stop, onPointerUp: stop, onClick: stop };
+  const extras = (
+    <>
+      {on && attributes.bl_adaptive === false && (
+        <button
+          type='button'
+          className='round adaptive'
+          aria-label={t('bl_back_to_adaptive')}
+          {...own}
+          onClick={event => {
+            stop(event);
+            void callService('better_lighting', 'set_adaptive', { entity_id: entityId });
+          }}
+        >
+          <Icon icon='mdi:white-balance-sunny' />
+        </button>
+      )}
+      {options?.button && (
+        <span {...own}>
+          <ExtraButton entityId={options.button} />
+        </span>
+      )}
+    </>
+  );
+  const scenesShown = Boolean(selectId && current);
 
   return (
     <>
@@ -346,6 +438,7 @@ const BetterLightingCard: React.FC<{ entityId: string; name?: string }> = ({ ent
       )}
       <StyledCard
         data-on={on}
+        data-scenes={scenesShown}
         style={{ '--on-color': glow } as React.CSSProperties}
         role='button'
         tabIndex={0}
@@ -370,25 +463,7 @@ const BetterLightingCard: React.FC<{ entityId: string; name?: string }> = ({ ent
               </div>
             </span>
           </span>
-          {on && attributes.bl_adaptive === false && (
-            <button
-              type='button'
-              className='round adaptive'
-              aria-label={t('bl_back_to_adaptive')}
-              {...own}
-              onClick={event => {
-                stop(event);
-                void callService('better_lighting', 'set_adaptive', { entity_id: entityId });
-              }}
-            >
-              <Icon icon='mdi:white-balance-sunny' />
-            </button>
-          )}
-          {options?.button && (
-            <span {...own}>
-              <ExtraButton entityId={options.button} />
-            </span>
-          )}
+          <span className='extras'>{extras}</span>
         </div>
         <div className='controls' {...own}>
           <Slider
@@ -398,7 +473,7 @@ const BetterLightingCard: React.FC<{ entityId: string; name?: string }> = ({ ent
             ariaLabel={t('brightness')}
             onChange={brightness_pct => void callService('light', 'turn_on', { brightness_pct }, { entity_id: entityId })}
           />
-          {selectId && current && (
+          {scenesShown && current && (
             <div className='scenes'>
               <button
                 type='button'
@@ -424,6 +499,8 @@ const BetterLightingCard: React.FC<{ entityId: string; name?: string }> = ({ ent
               >
                 <Icon icon='mdi:chevron-right' />
               </button>
+              {/* Where the room's own buttons go when the card is half a phone wide. */}
+              <span className='extras'>{extras}</span>
             </div>
           )}
         </div>

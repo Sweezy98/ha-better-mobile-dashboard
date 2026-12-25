@@ -65,6 +65,7 @@ export interface Config {
     travel: Travel;
     /** What a user who never changed theirs starts with. */
     quick_actions: string[];
+    quick_action_names: Record<string, string>;
     favorites: string[];
   };
   rooms: { order: string[]; hidden: string[]; lighting: Record<string, RoomLighting>; show_settings: boolean };
@@ -83,6 +84,8 @@ export interface Config {
 
 export interface Personal {
   quick_actions: string[];
+  /** What a quick action says in place of its entity's name. */
+  quick_action_names: Record<string, string>;
   favorites: string[];
   background: { image: string; dim: number; blur: number };
 }
@@ -109,6 +112,7 @@ export const DEFAULT_CONFIG: Config = {
     outside: [],
     travel: { entity: '', name: '', map_url: '', maps_api_key: '', work_zone: '', work_address: '' },
     quick_actions: [],
+    quick_action_names: {},
     favorites: [],
   },
   rooms: { order: [], hidden: [], lighting: {}, show_settings: false },
@@ -127,6 +131,7 @@ export const DEFAULT_CONFIG: Config = {
 
 export const DEFAULT_PERSONAL: Personal = {
   quick_actions: [],
+  quick_action_names: {},
   favorites: [],
   background: { image: '', dim: 0.8, blur: 0 },
 };

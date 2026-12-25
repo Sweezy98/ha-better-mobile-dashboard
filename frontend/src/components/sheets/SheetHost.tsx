@@ -79,7 +79,9 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ targ
   const chosen = personal[target];
   // The house's own, as the editor set them for those who changed nothing.
   const defaults = config.home[target];
-  const changed = chosen.join(',') !== defaults.join(',');
+  const named = target === 'quick_actions';
+  const changed =
+    chosen.join(',') !== defaults.join(',') || (named && !sameNames(personal.quick_action_names, config.home.quick_action_names));
   const registries = useHassSelector(hass => hass.entities, {});
   const ids = useMemo(() => {
     const hass = getHass();
@@ -98,7 +100,22 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ targ
   }, [query, target, hidden, registries]);
   const shown = useHassSelector(hass => chosen.filter(id => hass.states[id]).join(' '), '');
   const order = shown.split(' ').filter(Boolean);
-  const set = (change: (list: string[]) => string[]) => updatePersonal(current => ({ ...current, [target]: change(current[target]) }));
+  const set = (change: (list: string[]) => string[]) =>
+    updatePersonal(current => {
+      const list = change(current[target]);
+      // A name goes with its button: taken off, it is forgotten.
+      const names = Object.fromEntries(
+        Object.entries(current.quick_action_names).filter(([id]) => target !== 'quick_actions' || list.includes(id))
+      );
+      return { ...current, [target]: list, quick_action_names: names };
+    });
+  const rename = (id: string, name: string) =>
+    updatePersonal(current => {
+      const names = { ...current.quick_action_names };
+      if (name.trim()) names[id] = name.trim().slice(0, 40);
+      else delete names[id];
+      return { ...current, quick_action_names: names };
+    });
   return (
     <Sheet
       open
@@ -106,7 +123,16 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ targ
       title={t(`section_${target}`)}
       trailing={
         changed ? (
-          <StyledPill type='button' onClick={() => updatePersonal(current => ({ ...current, [target]: [...defaults] }))}>
+          <StyledPill
+            type='button'
+            onClick={() =>
+              updatePersonal(current => ({
+                ...current,
+                [target]: [...defaults],
+                ...(named ? { quick_action_names: { ...config.home.quick_action_names } } : {}),
+              }))
+            }
+          >
             <Icon className='icon' icon='mdi:restore' />
             {t('reset_to_default')}
           </StyledPill>
@@ -126,6 +152,8 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ targ
                 last={index === order.length - 1}
                 onMove={step => set(list => move(list, id, step))}
                 onRemove={() => set(list => toggleIn(list, id, false))}
+                name={named ? (personal.quick_action_names[id] ?? '') : undefined}
+                onRename={named ? name => rename(id, name) : undefined}
               />
             ))}
           </StyledList>
@@ -135,12 +163,7 @@ const PickerSheet: React.FC<{ target: 'favorites' | 'quick_actions' }> = ({ targ
       <StyledSearch value={query} placeholder={t('search')} onChange={event => setQuery(event.target.value)} autoFocus={false} />
       <StyledList>
         {ids.map(id => (
-          <PickRow
-            key={id}
-            entityId={id}
-            chosen={chosen.includes(id)}
-            onToggle={on => updatePersonal(current => ({ ...current, [target]: toggleIn(current[target], id, on) }))}
-          />
+          <PickRow key={id} entityId={id} chosen={chosen.includes(id)} onToggle={on => set(list => toggleIn(list, id, on))} />
         ))}
       </StyledList>
     </Sheet>
@@ -182,30 +205,74 @@ const StyledOrderRow = styled(StyledRow)`
   }
 `;
 
-/** One of the user's own, in their order: up, down, or off the home page. */
+function sameNames(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key => a[key] === b[key]);
+}
+
+/**
+ * One of the user's own, in their order: up, down, or off the home page --
+ * and, where it is a button, given a name of the user's own.
+ */
 const OrderRow: React.FC<{
   entityId: string;
   first: boolean;
   last: boolean;
   onMove: (step: -1 | 1) => void;
   onRemove: () => void;
-}> = ({ entityId, first, last, onMove, onRemove }) => {
+  name?: string;
+  onRename?: (name: string) => void;
+}> = ({ entityId, first, last, onMove, onRemove, name, onRename }) => {
   const t = useT();
   const entity = useEntity(entityId);
+  const [renaming, setRenaming] = useState(false);
   const area = useHassSelector(hass => {
     const id = areaIdOf(entityId, hass);
     return id ? (hass.areas[id]?.name ?? '') : '';
   }, '');
+  const own = shortName(entity, entityId, [area]);
+  const finish = (value: string | null) => {
+    setRenaming(false);
+    if (value !== null && value.trim() !== (name ?? '')) onRename?.(value);
+  };
   return (
     <StyledOrderRow>
       <span className='icon'>
         <Icon entity={entity} entityId={entityId} />
       </span>
-      <span className='text'>
-        <span className='name'>{shortName(entity, entityId, [area])}</span>
-        {area && <span className='sub'>{area}</span>}
-      </span>
+      {renaming ? (
+        <StyledNameInput
+          autoFocus
+          defaultValue={name || own}
+          placeholder={own}
+          maxLength={40}
+          aria-label={t('rename')}
+          onFocus={event => event.currentTarget.select()}
+          onBlur={event => finish(event.currentTarget.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+            if (event.key === 'Escape') {
+              // Keep the sheet open: Escape here only leaves the name as it was.
+              event.preventDefault();
+              event.stopPropagation();
+              finish(null);
+            }
+          }}
+        />
+      ) : (
+        <span className='text'>
+          <span className='name'>{name || own}</span>
+          {(name ? [own, area] : [area]).filter(Boolean).length > 0 && (
+            <span className='sub'>{(name ? [own, area] : [area]).filter(Boolean).join(' · ')}</span>
+          )}
+        </span>
+      )}
       <span className='moves'>
+        {onRename && !renaming && (
+          <button type='button' aria-label={t('rename')} onClick={() => setRenaming(true)}>
+            <Icon icon='mdi:pencil-outline' />
+          </button>
+        )}
         <button type='button' aria-label={t('move_up')} disabled={first} onClick={() => onMove(-1)}>
           <Icon icon='mdi:chevron-up' />
         </button>
@@ -219,6 +286,20 @@ const OrderRow: React.FC<{
     </StyledOrderRow>
   );
 };
+
+const StyledNameInput = styled.input`
+  flex: 1;
+  min-width: 0;
+  height: ${u(3.2)};
+  border-radius: ${u(1)};
+  padding: 0 ${u(1)};
+  font: inherit;
+  font-size: ${u(1.1)};
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  outline: none;
+`;
 
 const PickRow: React.FC<{ entityId: string; chosen: boolean; onToggle: (on: boolean) => void }> = ({ entityId, chosen, onToggle }) => {
   const entity = useEntity(entityId);

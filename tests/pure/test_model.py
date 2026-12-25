@@ -72,6 +72,23 @@ def test_lists_are_bounded() -> None:
     assert len(config["home"]["outside"]) == model.MAX_OUTSIDE
 
 
+def test_quick_actions_keep_names_only_for_themselves() -> None:
+    raw = {
+        "quick_actions": ["input_boolean.night", "lock.door"],
+        "quick_action_names": {
+            "input_boolean.night": "  Gute Nacht ",
+            "lock.door": "",
+            "scene.gone": "Weg",
+            "lock.x": 5,
+        },
+    }
+    personal = model.normalize_personal(raw)
+    assert personal["quick_action_names"] == {"input_boolean.night": "Gute Nacht"}
+    config = model.normalize_config({"home": raw})
+    assert config["home"]["quick_action_names"] == {"input_boolean.night": "Gute Nacht"}
+    assert model.normalize_personal({})["quick_action_names"] == {}
+
+
 def test_a_background_is_a_picture_somewhere_or_the_one_shipped() -> None:
     def image(value):
         return model.normalize_personal({"background": {"image": value}})["background"][

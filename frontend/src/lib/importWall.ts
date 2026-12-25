@@ -81,9 +81,17 @@ export function importWall(config: Config, document: unknown, dashboardId?: stri
     found.add('home');
   }
 
-  const quick = list(sidebar.quick_actions).map(item => text(item.entity));
+  const quickItems = list(sidebar.quick_actions);
+  const quick = quickItems.map(item => text(item.entity));
   if (quick.some(isEntity)) {
     next.home.quick_actions = union(next.home.quick_actions, quick).slice(0, 12);
+    // The wall names its buttons; a name already given here stays.
+    const names = { ...next.home.quick_action_names };
+    for (const item of quickItems) {
+      const entity = text(item.entity);
+      if (next.home.quick_actions.includes(entity) && text(item.name) && !names[entity]) names[entity] = text(item.name).slice(0, 40);
+    }
+    next.home.quick_action_names = names;
     found.add('home');
   }
 

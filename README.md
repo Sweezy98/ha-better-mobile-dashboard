@@ -19,14 +19,20 @@ Home Assistant.
 
 <p>
   <img src="images/screenshots/home.jpg" width="200" alt="Home">
+  <img src="images/screenshots/rooms.jpg" width="200" alt="Rooms">
   <img src="images/screenshots/room.jpg" width="200" alt="A room">
   <img src="images/screenshots/sheet.jpg" width="200" alt="A light's details">
+</p>
+<p>
+  <img src="images/screenshots/climate.jpg" width="200" alt="Climate">
   <img src="images/screenshots/security.jpg" width="200" alt="Security">
+  <img src="images/screenshots/media.jpg" width="200" alt="Media">
+  <img src="images/screenshots/weather.jpg" width="200" alt="The weather">
 </p>
 
 ## The pages
 
-Up to five pages sit in the bottom bar; with more, the fifth place is **More** — always called
+Up to six pages sit in the bottom bar, as icons; with more, the sixth place is **More** — always called
 that, lit while one of its pages is open, with the open one ticked in its list. A page with
 something to tell you wears a dot: a window open (security), the alarm going off, an update
 waiting (system), a ring at the door in the last minutes (intercom).
@@ -43,10 +49,11 @@ app never presses a tile behind the bar.
   who are), the alarm, what is open, lights on, what plays, updates, low batteries,
   notifications.
 - **At a glance**: the weather — animated icon, your own outside temperature, today's range and
-  the next six hours — and your outside sensors. Tap it for the full forecast, the barometer,
+  the coming days — and your outside sensors. Tap it for the full forecast, the barometer,
   the moon and the lightning detector (Blitzortung), as on the wall dashboard.
 - **Way to work**: minutes to work from a travel-time sensor; tap for the route on Google Maps.
-- **Quick actions** and **Favorites**: each user's own, set on their phone.
+- **Quick actions** and **Favorites**: each user's own, set on their phone. A quick action can
+  carry a name of its own — *Good night* for `input_boolean.night_mode`.
 - **Appliances**: the dishwasher, washer and dryer (Home Connect), drawn as themselves — off, or
   with the program and how long it has left.
 
@@ -54,11 +61,13 @@ app never presses a tile behind the bar.
 
 Every area, under its floor, top floor first. A room's card shows its temperature and humidity
 and badges for lights on, windows open, music playing, heating and motion. Inside a room its
-devices come grouped — a **Better Lighting** room first, as on the wall dashboard (brightness,
-scenes, presence, night, by hand, the countdown, back to adaptive), lights (with **All on / All
-off**), climate, covers (with what **Adaptive Cover Pro** is doing and *back to automatic*),
-**Home Connect** appliances, media, switches,
-security, appliances, scenes, cameras, the rest — and its readings as a list. Names lose the
+devices come grouped — its **Better Lighting** rooms first, two side by side, as on the wall
+dashboard (brightness, scenes, presence, night, by hand, the countdown, back to adaptive); a
+room with one is named as the room, with two or more each by its own name. Then lights (with
+**All on / All off**), climate, covers (with what **Adaptive Cover Pro** is doing and *back to automatic*),
+**Home Connect** appliances, switches, security, cameras, the rest. Its temperature and
+humidity are graphs from the room's own climate sensor; media, scenes and other readings are
+left to their own pages. Names lose the
 room's name in front: *Ceiling light*, not *Living room ceiling light*. Devices without an area
 are left out; the phone's own sensors have no place on the house's dashboard.
 
@@ -138,8 +147,8 @@ energy meters, the system's readings and Zigbee — beside a phone that shows ev
 it is saved. **Import from wall dashboard** carries over what Better Wall Dashboard already
 knows.
 
-**For yourself, on your phone.** Favorites and quick actions (the pencil on Home, the star on a
-tile, or the + beside each), and the background picture — from Home Assistant's media library, darker
+**For yourself, on your phone.** Favorites and quick actions (the pencil on Home — where each
+quick action can also be renamed — the star on a tile, or the + beside each), and the background picture — from Home Assistant's media library, darker
 or blurred as you like — under *System → Settings*.
 
 ## Installation

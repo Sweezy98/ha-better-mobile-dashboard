@@ -430,6 +430,74 @@ const StatusEditor: React.FC<ScreenProps> = ({ draft, set }) => {
   );
 };
 
+/** The buttons a user starts with, each with a name of its own if it needs one. */
+const QuickActionsEditor: React.FC<ScreenProps> = ({ draft, set }) => {
+  const t = useT();
+  const ids = draft.home.quick_actions;
+  const names = draft.home.quick_action_names;
+  const setHome = (quick_actions: string[], quick_action_names: Record<string, string>) =>
+    set(c => ({
+      ...c,
+      home: {
+        ...c.home,
+        quick_actions,
+        // A name goes with its button.
+        quick_action_names: Object.fromEntries(
+          Object.entries(quick_action_names).filter(([id, name]) => name && quick_actions.includes(id))
+        ),
+      },
+    }));
+  return (
+    <>
+      <h3>{t('section_quick_actions')}</h3>
+      {ids.map((id, index) => (
+        <div className='item' key={index}>
+          <div className='item-head'>
+            <span>{names[id] || id || t('editor_new_quick_action')}</span>
+            <ListControls
+              index={index}
+              length={ids.length}
+              onMove={to => setHome(moveIndex(ids, index, to), names)}
+              onRemove={() =>
+                setHome(
+                  ids.filter((_, i) => i !== index),
+                  names
+                )
+              }
+            />
+          </div>
+          <StyledRow>
+            <EntityField
+              label={t('editor_entity')}
+              value={id}
+              onChange={entity => {
+                const next = { ...names };
+                if (names[id] && entity) next[entity] = names[id];
+                delete next[id];
+                setHome(
+                  ids.map((item, i) => (i === index ? entity : item)),
+                  next
+                );
+              }}
+            />
+            <TextField
+              label={t('editor_name')}
+              hint={t('editor_name_hint')}
+              value={names[id] ?? ''}
+              onChange={name => setHome(ids, { ...names, [id]: name.slice(0, 40) })}
+            />
+          </StyledRow>
+        </div>
+      ))}
+      {ids.length < 12 && (
+        <StyledButton type='button' onClick={() => setHome([...ids, ''], names)}>
+          {t('editor_add_quick_action')}
+        </StyledButton>
+      )}
+    </>
+  );
+};
+
 function moveIndex<T>(list: readonly T[], from: number, to: number): T[] {
   const next = [...list];
   const [item] = next.splice(from, 1);
@@ -519,12 +587,7 @@ const HomeScreen: React.FC<ScreenProps> = ({ draft, set }) => {
       <section>
         <h2>{t('editor_defaults')}</h2>
         <p className='hint'>{t('editor_defaults_hint')}</p>
-        <EntityListField
-          label={t('section_quick_actions')}
-          value={home.quick_actions}
-          max={12}
-          onChange={quick_actions => setHome({ quick_actions })}
-        />
+        <QuickActionsEditor draft={draft} set={set} />
         <EntityListField label={t('section_favorites')} value={home.favorites} max={48} onChange={favorites => setHome({ favorites })} />
       </section>
     </>

@@ -102,6 +102,26 @@ add(
   { friendly_name: 'Living room Scene', options: ['Bright', 'Relax', 'Romance', 'TV', 'Night'] },
   { area: 'living_room', device: 'bl_living', platform: 'better_lighting' }
 );
+// A second Better Lighting room whose lamp stands in the living room too.
+add(
+  'light.reading_corner',
+  'off',
+  {
+    friendly_name: 'Reading corner',
+    bl_room_id: '01JMOCK2',
+    entity_id: ['light.living_room_floor_lamp'],
+    supported_color_modes: ['color_temp'],
+    bl_adaptive: true,
+    bl_presence: true,
+  },
+  { device: 'bl_reading', platform: 'better_lighting' }
+);
+add(
+  'select.reading_corner_scene',
+  'Adaptive',
+  { friendly_name: 'Reading corner Scene', options: ['Adaptive', 'Read', 'Cosy'] },
+  { device: 'bl_reading', platform: 'better_lighting' }
+);
 add('switch.coffee_machine', 'on', { friendly_name: 'Kitchen Coffee machine', device_class: 'outlet' }, { area: 'kitchen' });
 add('fan.bedroom', 'off', { friendly_name: 'Bedroom Ceiling fan', percentage: 0, percentage_step: 33 }, { area: 'bedroom' });
 
@@ -476,6 +496,7 @@ let personal: Personal = {
   ...DEFAULT_PERSONAL,
   favorites: ['light.living_room_floor_lamp', 'cover.living_room_blinds', 'climate.bedroom', 'lock.back_door'],
   quick_actions: ['scene.good_morning', 'scene.movie_night', 'script.leave_home', 'input_boolean.guest_mode'],
+  quick_action_names: { 'script.leave_home': 'Leaving' },
 };
 let custom = false;
 const view = () => ({ config, personal, custom, is_admin: new URLSearchParams(location.search).get('user') !== 'guest' });

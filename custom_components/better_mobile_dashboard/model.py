@@ -135,6 +135,13 @@ def _text(value: Any, limit: int = 64) -> str:
     return value.strip()[:limit] if isinstance(value, str) else ""
 
 
+def _names(value: Any, entities: list[str]) -> dict[str, str]:
+    """Own names for some of these entities; one for any other is dropped."""
+    value = _dict(value)
+    names = {entity: _text(value.get(entity), 40) for entity in entities}
+    return {entity: name for entity, name in names.items() if name}
+
+
 # When a status badge shows: while its entity is on (or open), always, or
 # while what it counts down to -- a bin collection, the chimney sweep -- is
 # at most `days` away.
@@ -301,9 +308,13 @@ def normalize_personal(raw: Any) -> dict[str, Any]:
     """One user's own choices, from whatever their phone sent."""
     raw = _dict(raw)
     background = _dict(raw.get("background"))
+    quick_actions = _entities(raw.get("quick_actions"), MAX_QUICK_ACTIONS)
     return {
         # Scenes, scripts and modes as a row of round buttons.
-        "quick_actions": _entities(raw.get("quick_actions"), MAX_QUICK_ACTIONS),
+        "quick_actions": quick_actions,
+        # What a button says in place of its entity's name, as the user put
+        # it: "Gute Nacht" for input_boolean.night_mode.
+        "quick_action_names": _names(raw.get("quick_action_names"), quick_actions),
         # Anything the user starred, as tiles.
         "favorites": _entities(raw.get("favorites"), MAX_FAVORITES),
         # The picture behind everything, how dark and how blurred.
@@ -364,6 +375,7 @@ def normalize_config(raw: Any) -> dict[str, Any]:
             },
             # What a user who never changed theirs starts with.
             "quick_actions": personal["quick_actions"],
+            "quick_action_names": personal["quick_action_names"],
             "favorites": personal["favorites"],
         },
         "rooms": {

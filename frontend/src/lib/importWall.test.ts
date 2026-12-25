@@ -64,6 +64,7 @@ describe('importing the wall dashboard', () => {
     expect(config.home.travel.entity).toBe('sensor.home_to_work');
     expect(config.home.travel.maps_api_key).toBe('key');
     expect(config.home.quick_actions).toEqual(['input_boolean.night_mode']);
+    expect(config.home.quick_action_names).toEqual({ 'input_boolean.night_mode': 'Nachtmodus' });
     expect(config.system.stats).toEqual(['sensor.system_monitor_prozessornutzung']);
     expect(config.system.zigbee).toEqual(['switch.zigbee2mqtt_bridge_permit_join']);
     expect(config.hidden_entities).toEqual(['sensor.pixel_10_pro_battery_level']);

@@ -208,7 +208,7 @@ const QUICK_TINTS: Record<string, string> = {
   alarm_control_panel: theme.colors.alert,
 };
 
-const QuickAction: React.FC<{ entityId: string }> = ({ entityId }) => {
+const QuickAction: React.FC<{ entityId: string; name?: string }> = ({ entityId, name }) => {
   const entity = useEntity(entityId);
   const { editing } = useUi();
   const tint =
@@ -225,7 +225,7 @@ const QuickAction: React.FC<{ entityId: string }> = ({ entityId }) => {
       <span className='square'>
         <Icon entity={entity} entityId={entityId} />
       </span>
-      <span className='label'>{shortName(entity, entityId)}</span>
+      <span className='label'>{name || shortName(entity, entityId)}</span>
     </StyledQuickButton>
   );
 };
@@ -238,7 +238,7 @@ const QuickActions: React.FC = () => {
   return (
     <StyledQuick>
       {ids.map(id => (
-        <QuickAction key={id} entityId={id} />
+        <QuickAction key={id} entityId={id} name={personal.quick_action_names[id]} />
       ))}
     </StyledQuick>
   );
