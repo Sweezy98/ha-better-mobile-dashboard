@@ -3,6 +3,7 @@
  * Home Assistant needed. Services change its states as the real thing
  * would, closely enough to see the dashboard respond.
  */
+import { PLUG_MINUTES, PLUG_NOW, PLUG_PHASES, PLUG_TEMPLATE } from './plugRun';
 import type { Connection } from 'home-assistant-js-websocket';
 import type { AreaEntry, DeviceEntry, EntityEntry, FloorEntry, Hass, HassEntity } from '../ha/types';
 import { DEFAULT_CONFIG, DEFAULT_PERSONAL, type Config, type Personal } from '../layout/types';
@@ -53,7 +54,12 @@ function add(
     entity_category: where.category ?? null,
   };
   if (where.device && !devices[where.device]) {
-    devices[where.device] = { id: where.device, area_id: where.area ?? null, name: where.device, name_by_user: null };
+    devices[where.device] = {
+      id: where.device,
+      area_id: where.area ?? null,
+      name: where.device === 'miele_dishwasher' ? 'Miele dishwasher' : where.device,
+      name_by_user: null,
+    };
   }
 }
 
@@ -280,6 +286,37 @@ add('sensor.next_waste', 'Morgen', { friendly_name: 'Next Bio waste', icon: 'mdi
 add('binary_sensor.garage_door', 'on', { friendly_name: 'Garage door', device_class: 'garage_door' }, { area: 'hallway' });
 add('sensor.balcony_door', 'tilted', { friendly_name: 'Balcony door', icon: 'mdi:door' }, { area: 'living_room' });
 add('sensor.home_to_work', '23', { friendly_name: 'Home to work', unit_of_measurement: 'min', device_class: 'duration' }, {});
+// A dishwasher that is not smart, behind a plug: the integration's status sensor.
+add(
+  'sensor.miele_dishwasher_power',
+  '17.2',
+  { friendly_name: 'Dishwasher plug Power', device_class: 'power', unit_of_measurement: 'W' },
+  { area: 'kitchen' }
+);
+add(
+  'sensor.miele_dishwasher_status',
+  'running',
+  {
+    friendly_name: 'Miele dishwasher Status',
+    device_class: 'enum',
+    appliance_id: 'miele',
+    kind: 'dishwasher',
+    power_entity: 'sensor.miele_dishwasher_power',
+    learned_runs: 6,
+    learned_programs: 1,
+    elapsed: 84,
+    energy: 640,
+    program_id: 'p1',
+    program_number: 1,
+    program: 'Normal 55 °C',
+    phase: 'rinse',
+    remaining: 69,
+    progress: 55,
+    confidence: 0.93,
+    finish: new Date(Date.now() + 69 * 60_000).toISOString(),
+  },
+  { area: 'kitchen', device: 'miele_dishwasher', platform: 'better_mobile_dashboard' }
+);
 add('switch.zigbee2mqtt_bridge_permit_join', 'off', { friendly_name: 'Zigbee2MQTT Bridge Permit join' }, {});
 add(
   'sensor.washer_operation_state',
@@ -465,6 +502,9 @@ let config: Config = {
     ],
     travel: { ...DEFAULT_CONFIG.home.travel, entity: 'sensor.home_to_work', name: 'To work' },
   },
+  plug_appliances: [
+    { id: 'miele', name: 'Miele dishwasher', kind: 'dishwasher', power: 'sensor.miele_dishwasher_power', brand: 'Miele', model: 'G 6200' },
+  ],
   media: {
     ...DEFAULT_CONFIG.media,
     // A home cinema long enough to scroll: presets, switches, devices.
@@ -671,6 +711,20 @@ export function createMockHass(listener: (hass: Hass) => void): Hass {
           return Promise.resolve({ reset: true } as T);
         case 'better_mobile_dashboard/version':
           return Promise.resolve({ app: 'dev', version: '0.1.0' } as T);
+        case 'better_mobile_dashboard/plug/run':
+          return Promise.resolve({
+            running: true,
+            profile: PLUG_NOW,
+            elapsed: 84,
+            position: 84,
+            program: { id: 'p1', minutes: PLUG_MINUTES, profile: PLUG_TEMPLATE, phases: PLUG_PHASES },
+            last: [],
+          } as T);
+        case 'better_mobile_dashboard/plug/programs':
+          return Promise.resolve({
+            programs: [{ id: 'p1', number: 1, name: 'Normal 55 °C', runs: 6, minutes: PLUG_MINUTES, energy: 1054, phases: PLUG_PHASES }],
+            runs: [],
+          } as T);
         case 'better_mobile_dashboard/start_page':
           return Promise.resolve({ enabled: Boolean(message.enable) } as T);
         default:

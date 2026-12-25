@@ -66,6 +66,9 @@ MAX_STATUS: Final = 12
 MAX_CINEMAS: Final = 4
 MAX_OPTIONS_BYTES: Final = 32_000
 MAX_SCENES: Final = 64
+MAX_PLUG_APPLIANCES: Final = 8
+PLUG_KINDS: Final = ("dishwasher", "washer", "dryer")
+_PLUG_ID = re.compile(r"^[a-z0-9_]{1,32}$")
 
 _ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 # Area ids are slugs Home Assistant made; a user-made one can hold digits only.
@@ -232,6 +235,43 @@ def _options(value: Any) -> dict[str, Any]:
     """
     options = _json(_dict(value))
     return options if len(repr(options)) <= MAX_OPTIONS_BYTES else {}
+
+
+def _plug_appliances(value: Any) -> list[dict[str, Any]]:
+    """Appliances that are not smart, known from the plug that powers them.
+
+    Each by an id of its own, which its entities and its learned runs are
+    kept under: renamed, it is still the same machine.
+    """
+    result: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in value if isinstance(value, list) else []:
+        item = _dict(item)
+        appliance_id = item.get("id")
+        power = _entity(item.get("power"))
+        if (
+            not isinstance(appliance_id, str)
+            or not _PLUG_ID.match(appliance_id)
+            or appliance_id in seen
+        ):
+            continue
+        if not power.startswith("sensor."):
+            continue
+        seen.add(appliance_id)
+        kind = item.get("kind")
+        result.append(
+            {
+                "id": appliance_id,
+                "name": _text(item.get("name"), 40),
+                "kind": kind if kind in PLUG_KINDS else "dishwasher",
+                "power": power,
+                "brand": _text(item.get("brand"), 40),
+                "model": _text(item.get("model"), 40),
+            }
+        )
+        if len(result) >= MAX_PLUG_APPLIANCES:
+            break
+    return result
 
 
 def _cinemas(value: Any) -> list[dict[str, Any]]:
@@ -421,6 +461,8 @@ def normalize_config(raw: Any) -> dict[str, Any]:
         },
         # Dishwashers, washers and dryers: one entity of each appliance.
         "appliances": _entities(raw.get("appliances")),
+        # Appliances that are not smart, by the smart plug in front of them.
+        "plug_appliances": _plug_appliances(raw.get("plug_appliances")),
         "system": {
             # System Monitor's processor, memory and disk.
             "stats": _entities(system.get("stats")),

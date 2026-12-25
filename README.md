@@ -65,7 +65,8 @@ app never presses a tile behind the bar.
 - **Quick actions** and **Favorites**: each user's own, set on their phone. A quick action can
   carry a name of its own — *Good night* for `input_boolean.night_mode`.
 - **Appliances**: the dishwasher, washer and dryer (Home Connect), drawn as themselves — off, or
-  with the program and how long it has left.
+  with the program and how long it has left. One that is not smart can come in too, by the
+  smart plug in front of it — see *Appliances behind a smart plug* below.
 
 ### Rooms
 
@@ -215,6 +216,31 @@ The dashboard is as good as your areas. In Home Assistant:
 - **Doorbells** need a doorbell event entity, or a camera and a lock (or an opener button) on the
   same device.
 
+## Appliances behind a smart plug
+
+A dishwasher, washer or dryer that is not smart still tells a plug that measures its power a
+great deal. Add it in the editor (*Appliances → From a smart plug*: a name, its kind, the plug's
+power sensor) and the integration watches the plug:
+
+- **Running or done.** A run starts above 10 W and is over once the power has stayed at
+  standby for 12 minutes — a dishwasher's short pauses between its phases do not end it. When
+  the program is recognised and at its end, it is done after two quiet minutes.
+- **Which program, and when it will be finished.** Every finished run is kept, minute by
+  minute; runs alike are one program. A run under way is laid over each program learned, and
+  the closest tells the program, the phase (a dishwasher's pre-wash, cleaning, final rinse,
+  drying), the time left and when it will be done — from its first minutes, to within a few.
+  One like none learned says so, and is learned once it is over.
+- **Named by you.** Programs come numbered; give each its name in the editor (*Normal 55 °C*),
+  with its typical time and energy beside it to tell which is which — or forget one learned
+  from a test run.
+- **Sensors of its own**, on a device in the plug's room: its *status* (off, running,
+  finished — with the program, phase, progress and time left as attributes) and the time it
+  *finishes*, for a notification when the dishes are done.
+
+Its runs are kept in `.storage/better_mobile_dashboard.plug_appliances`, not the recorder, which
+forgets after ten days. Added for the first time, an appliance learns at once from the runs the
+recorder still holds, and a run under way through a restart is picked up where it is.
+
 ## Updating
 
 Update through HACS and reload the integration (or restart). A phone keeps the version it loaded
@@ -225,7 +251,8 @@ in its cache: on the System page, **Reload the dashboard** fetches the new one �
 
 Nothing about your house is in this repository or the dashboard's code; the screenshots are of a
 made-up house. Layouts are stored in your Home Assistant (`.storage/better_mobile_dashboard`) and
-sent only to the user they belong to, over Home Assistant's own authenticated connection.
+sent only to the user they belong to, over Home Assistant's own authenticated connection. The
+runs an appliance behind a plug learned from stay in your Home Assistant too.
 
 ## Development
 

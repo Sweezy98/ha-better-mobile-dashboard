@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PlugDetails from './PlugDetails';
 import styled, { useTheme } from 'styled-components';
 import { u } from '../../theme/theme';
 import { card, pressable } from '../../theme/glass';
@@ -553,6 +554,7 @@ const ApplianceSheet: React.FC<{ entityId: string }> = ({ entityId }) => {
             </div>
           </section>
         )}
+        {view.plug && <PlugDetails view={view} stamp={view.status} />}
         {e && <Facts view={view} />}
       </StyledBody>
     </Sheet>

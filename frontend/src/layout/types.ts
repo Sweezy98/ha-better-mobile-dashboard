@@ -77,9 +77,22 @@ export interface Config {
   intercom: { cameras: string[]; doors: string[] };
   energy: { power: string[]; energy: string[]; water: string[] };
   appliances: string[];
+  /** Appliances that are not smart, by the smart plug in front of them: the integration learns their programs. */
+  plug_appliances: PlugApplianceConfig[];
   system: { stats: string[]; zigbee: string[] };
   battery_threshold: number;
   confirm_unlock: boolean;
+}
+
+export interface PlugApplianceConfig {
+  /** Its own, kept: its sensors and learned runs are filed under it. */
+  id: string;
+  name: string;
+  kind: 'dishwasher' | 'washer' | 'dryer';
+  /** The plug's power sensor, in watts. */
+  power: string;
+  brand: string;
+  model: string;
 }
 
 export interface Personal {
@@ -124,6 +137,7 @@ export const DEFAULT_CONFIG: Config = {
   intercom: { cameras: [], doors: [] },
   energy: { power: [], energy: [], water: [] },
   appliances: [],
+  plug_appliances: [],
   system: { stats: [], zigbee: [] },
   battery_threshold: 20,
   confirm_unlock: true,

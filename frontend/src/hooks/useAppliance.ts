@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useHassSelector } from '../ha/store';
 import { useEntity, useLanguage, useTick } from '../wall/compat';
+import { useT } from '../lib/i18n';
+import { isPlugStatus, plugState, type PlugInfo } from '../lib/plug';
 import {
   applianceEntities,
   applianceKind,
@@ -48,11 +50,15 @@ export interface ApplianceView {
   low: ('salt' | 'rinse_aid' | 'idos1' | 'idos2')[];
   /** Warning sensors that are on. */
   warnings: string[];
+  /** For one behind a smart plug: what was learned of it. */
+  plug?: PlugInfo;
 }
 
 /** How an appliance is, in a form a tile and its details draw. */
 export function useAppliance(entityId: string | undefined, fallback: ApplianceKind): ApplianceView {
   const language = useLanguage();
+  const t = useT();
+  const own = useEntity(entityId);
   const entities = useApplianceEntities(entityId);
   const operation = useEntity(entities?.operation);
   const power = useEntity(entities?.power);
@@ -102,6 +108,28 @@ export function useAppliance(entityId: string | undefined, fallback: ApplianceKi
   )
     .filter(([, entity]) => lowLevel(entity?.state))
     .map(([name]) => name);
+
+  if (own && isPlugStatus(own.attributes)) {
+    // Behind a smart plug: the integration's status sensor says all there is.
+    const plug = plugState(own.state, own.attributes);
+    const number = plug.info.programNumber;
+    return {
+      entities: null,
+      kind: plug.kind,
+      status: plug.status,
+      busy: plug.status === 'running',
+      online: own.state !== 'unavailable',
+      program: plug.program ?? (number !== null ? t('plug_program', { number }) : undefined),
+      phase: plug.phase ? t(`plug_phase_${plug.phase}`) : undefined,
+      progress: plug.progress,
+      remaining: plug.remaining,
+      at: plug.at,
+      doorOpen: false,
+      low: [],
+      warnings: [],
+      plug: plug.info,
+    };
+  }
 
   return {
     entities,

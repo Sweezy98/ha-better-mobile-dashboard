@@ -36,6 +36,13 @@ export const APPLIANCE_ICONS: Record<ApplianceKind, string> = {
 export function useApplianceState(view: ApplianceView): string {
   const t = useT();
   const language = useLanguage();
+  if (view.plug) {
+    if (!view.online) return t('unavailable');
+    if (view.status === 'running' && view.remaining !== null) return t('appliance_left', { time: formatDuration(view.remaining) });
+    if (view.status === 'running') return t('plug_running_for', { time: formatDuration(view.plug.elapsed ?? 0) });
+    if (view.status === 'finished' && view.plug.lastRun) return t('plug_done_at', { time: formatTime(view.plug.lastRun.end, language) });
+    return t(STATUS_WORDS[view.status]);
+  }
   if (!view.entities) return t('not_found');
   if (!view.online) return t('unavailable');
   if (view.status === 'running' && view.remaining !== null) return t('appliance_left', { time: formatDuration(view.remaining) });

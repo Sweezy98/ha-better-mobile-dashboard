@@ -23,5 +23,31 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "plug_status": {
+        "name": "Status",
+        "state": {
+          "off": "Aus",
+          "running": "Läuft",
+          "finished": "Fertig"
+        }
+      },
+      "plug_finish": {
+        "name": "Fertig um"
+      }
+    }
+  },
+  "device": {
+    "plug_dishwasher": {
+      "name": "Geschirrspüler"
+    },
+    "plug_washer": {
+      "name": "Waschmaschine"
+    },
+    "plug_dryer": {
+      "name": "Trockner"
+    }
   }
 }

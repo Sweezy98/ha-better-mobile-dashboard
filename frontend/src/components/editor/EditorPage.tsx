@@ -8,7 +8,8 @@ import { callWS, useHassSelector } from '../../ha/store';
 import { useNarrow } from '../../panel/mode';
 import { useT } from '../../lib/i18n';
 import { PreviewProvider, useLayoutContext } from '../../layout/LayoutProvider';
-import { DEFAULT_CONFIG, PAGES, type Cinema, type Config, type StatusBadge } from '../../layout/types';
+import { DEFAULT_CONFIG, PAGES, type Cinema, type Config, type PlugApplianceConfig, type StatusBadge } from '../../layout/types';
+import { formatDuration } from '../../wall/appliance';
 import { move, toggleIn } from '../../layout/order';
 import { PAGE_ICONS } from '../app/BottomNav';
 import { orderedAreas } from '../../lib/entities';
@@ -239,6 +240,26 @@ const StyledForm = styled.main`
     padding: 12px;
     border-radius: 10px;
     border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
+  }
+
+  .programs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .programs h4 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .program {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
   }
 
   .item-head {
@@ -676,6 +697,146 @@ const LightingEditor: React.FC<ScreenProps & { light: string }> = ({ light, draf
   );
 };
 
+const PLUG_KINDS: PlugApplianceConfig['kind'][] = ['dishwasher', 'washer', 'dryer'];
+
+/** An id of its own for an appliance, kept for good: its sensors and learned runs are filed under it. */
+const newPlugId = (kind: string) => `${kind}_${Math.random().toString(36).slice(2, 8)}`;
+
+/**
+ * Appliances that are not smart, by the smart plug in front of them: the
+ * integration watches the plug's power, learns each program from its runs
+ * and makes sensors for the appliance -- running or done, which program,
+ * when it will be finished. Its learned programs are named here.
+ */
+const PlugAppliancesEditor: React.FC<ScreenProps> = ({ draft, set }) => {
+  const t = useT();
+  const items = draft.plug_appliances;
+  const setAll = (plug_appliances: PlugApplianceConfig[]) => set(c => ({ ...c, plug_appliances }));
+  const update = (index: number, change: Partial<PlugApplianceConfig>) =>
+    setAll(items.map((item, i) => (i === index ? { ...item, ...change } : item)));
+  return (
+    <section>
+      <h2>{t('editor_plug_appliances')}</h2>
+      <p className='hint'>{t('editor_plug_appliances_hint')}</p>
+      {items.map((item, index) => (
+        <div className='item' key={item.id}>
+          <div className='item-head'>
+            <span>{item.name || t(`plug_kind_${item.kind}`)}</span>
+            <ListControls
+              index={index}
+              length={items.length}
+              onMove={to => setAll(moveIndex(items, index, to))}
+              onRemove={() => setAll(items.filter((_, i) => i !== index))}
+            />
+          </div>
+          <StyledRow>
+            <TextField label={t('editor_name')} value={item.name} onChange={name => update(index, { name: name.slice(0, 40) })} />
+            <SelectField
+              label={t('editor_plug_kind')}
+              value={item.kind}
+              options={PLUG_KINDS.map(kind => ({ value: kind, label: t(`plug_kind_${kind}`) }))}
+              onChange={kind => update(index, { kind: kind as PlugApplianceConfig['kind'] })}
+            />
+          </StyledRow>
+          <EntityField
+            label={t('editor_plug_power')}
+            hint={t('editor_plug_power_hint')}
+            value={item.power}
+            domains={['sensor']}
+            onChange={power => update(index, { power })}
+          />
+          <StyledRow>
+            <TextField label={t('editor_plug_brand')} value={item.brand} onChange={brand => update(index, { brand: brand.slice(0, 40) })} />
+            <TextField label={t('editor_plug_model')} value={item.model} onChange={model => update(index, { model: model.slice(0, 40) })} />
+          </StyledRow>
+          <PlugPrograms applianceId={item.id} />
+        </div>
+      ))}
+      {items.length < 8 && (
+        <StyledButton
+          type='button'
+          onClick={() => setAll([...items, { id: newPlugId('dishwasher'), name: '', kind: 'dishwasher', power: '', brand: '', model: '' }])}
+        >
+          {t('editor_add_plug_appliance')}
+        </StyledButton>
+      )}
+    </section>
+  );
+};
+
+interface LearnedProgram {
+  id: string;
+  number: number;
+  name: string;
+  runs: number;
+  minutes: number;
+  energy: number;
+}
+
+/** The programs an appliance has learned so far, each to be named -- or forgotten, with its runs. */
+const PlugPrograms: React.FC<{ applianceId: string }> = ({ applianceId }) => {
+  const t = useT();
+  const language = useHassSelector(hass => hass.language, 'en');
+  const [programs, setPrograms] = useState<LearnedProgram[] | null>(null);
+  const [forgetting, setForgetting] = useState<string | null>(null);
+  const timers = useRef<Record<string, number>>({});
+  useEffect(() => {
+    let alive = true;
+    callWS<{ programs: LearnedProgram[] }>({ type: 'better_mobile_dashboard/plug/programs', appliance: applianceId })
+      .then(view => alive && setPrograms(view.programs))
+      .catch(() => alive && setPrograms(null));
+    return () => {
+      alive = false;
+    };
+  }, [applianceId]);
+  const change = (message: Record<string, unknown>) =>
+    callWS<{ programs: LearnedProgram[] }>({ type: 'better_mobile_dashboard/plug/program', appliance: applianceId, ...message })
+      .then(view => setPrograms(view.programs))
+      .catch(() => undefined);
+  if (programs === null) return null;
+  return (
+    <div className='programs'>
+      <h4>{t('editor_plug_programs')}</h4>
+      {programs.length === 0 && <p className='hint'>{t('editor_plug_programs_none')}</p>}
+      {programs.map(program => (
+        <div className='program' key={program.id}>
+          <TextField
+            label={t('plug_program', { number: program.number })}
+            hint={t('editor_plug_program_facts', {
+              runs: program.runs,
+              time: formatDuration(program.minutes),
+              energy: (program.energy / 1000).toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            })}
+            placeholder={t('editor_plug_program_placeholder')}
+            value={program.name}
+            onChange={name => {
+              setPrograms(current => (current ?? []).map(p => (p.id === program.id ? { ...p, name } : p)));
+              // Saved once the typing stops, not on every key.
+              window.clearTimeout(timers.current[program.id]);
+              timers.current[program.id] = window.setTimeout(() => void change({ program: program.id, name }), 800);
+            }}
+          />
+          <StyledButton
+            type='button'
+            style={forgetting === program.id ? { color: 'var(--error-color, #db4437)' } : undefined}
+            onClick={() => {
+              if (forgetting !== program.id) {
+                setForgetting(program.id);
+                return;
+              }
+              setForgetting(null);
+              void change({ program: program.id, forget: true });
+            }}
+            onBlur={() => setForgetting(current => (current === program.id ? null : current))}
+          >
+            {forgetting === program.id ? t('editor_plug_forget_sure') : t('editor_plug_forget')}
+          </StyledButton>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const ListScreen: React.FC<{ title: string; hint: string; value: string[]; domains?: string[]; onChange: (value: string[]) => void }> = ({
   title,
   hint,
@@ -962,13 +1123,16 @@ const ScreenView: React.FC<ScreenProps & { screen: Screen }> = ({ screen, draft,
       );
     case 'appliances':
       return (
-        <ListScreen
-          title={t('section_appliances')}
-          hint={t('editor_appliances_hint')}
-          value={draft.appliances}
-          domains={['sensor']}
-          onChange={appliances => set(c => ({ ...c, appliances }))}
-        />
+        <>
+          <ListScreen
+            title={t('section_appliances')}
+            hint={t('editor_appliances_hint')}
+            value={draft.appliances}
+            domains={['sensor']}
+            onChange={appliances => set(c => ({ ...c, appliances }))}
+          />
+          <PlugAppliancesEditor draft={draft} set={set} />
+        </>
       );
     case 'system':
       return <SystemScreen draft={draft} set={set} />;

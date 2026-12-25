@@ -31,6 +31,8 @@ class DashboardStore:
             hass, STORAGE_VERSION, STORAGE_KEY, atomic_writes=True
         )
         self.document: dict[str, Any] = model.normalize_document(None)
+        # The appliances behind smart plugs, set up with the entry.
+        self.plugs: Any = None
 
     async def async_load(self) -> None:
         self.document = model.normalize_document(await self._store.async_load())

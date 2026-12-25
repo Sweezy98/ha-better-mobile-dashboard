@@ -246,3 +246,42 @@ def test_a_home_cinema_keeps_its_options_as_plain_json() -> None:
         }
     }
     assert model.normalize_config(config) == config
+
+
+def test_plug_appliances_keep_their_id_kind_and_plug() -> None:
+    config = model.normalize_config(
+        {
+            "plug_appliances": [
+                {
+                    "id": "dishwasher",
+                    "name": "  Geschirrspüler ",
+                    "kind": "dishwasher",
+                    "power": "sensor.plug_power",
+                    "brand": "Miele",
+                },
+                {"id": "dishwasher", "power": "sensor.other"},
+                {"id": "Bad Id!", "power": "sensor.x"},
+                {"id": "washer", "kind": "toaster", "power": "switch.not_a_sensor"},
+                {"id": "dryer", "kind": "toaster", "power": "sensor.dryer_power"},
+            ]
+        }
+    )
+    assert config["plug_appliances"] == [
+        {
+            "id": "dishwasher",
+            "name": "Geschirrspüler",
+            "kind": "dishwasher",
+            "power": "sensor.plug_power",
+            "brand": "Miele",
+            "model": "",
+        },
+        {
+            "id": "dryer",
+            "name": "",
+            "kind": "dishwasher",
+            "power": "sensor.dryer_power",
+            "brand": "",
+            "model": "",
+        },
+    ]
+    assert model.normalize_config({})["plug_appliances"] == []

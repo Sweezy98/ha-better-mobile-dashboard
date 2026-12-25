@@ -3,7 +3,8 @@
   "name": "Better Mobile Dashboard",
   "after_dependencies": [
     "frontend",
-    "panel_custom"
+    "panel_custom",
+    "recorder"
   ],
   "codeowners": [
     "@Sweezy98"
@@ -19,5 +20,5 @@
   "issue_tracker": "https://github.com/Sweezy98/ha-better-mobile-dashboard/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.2.9"
+  "version": "0.2.10"
 }
