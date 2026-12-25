@@ -76,10 +76,37 @@ def test_manifest_is_complete() -> None:
     assert not {"frontend", "panel_custom"} & set(MANIFEST["dependencies"])
 
 
+# The keys HACS accepts in hacs.json, with their types, as its own schema has
+# them (hacs/integration, custom_components/hacs/utils/validate.py); any
+# other key makes HACS refuse the file. Checked here because HACS's action
+# reads the file over raw.githubusercontent.com, which a GitHub runner is
+# not always answered by: its check then fails with the file untouched.
+HACS_JSON_KEYS = {
+    "content_in_root": bool,
+    "country": (str, list),
+    "filename": str,
+    "hacs": str,
+    "hide_default_branch": bool,
+    "homeassistant": str,
+    "persistent_directory": str,
+    "render_readme": bool,
+    "zip_release": bool,
+    "name": str,
+}
+
+
 def test_hacs_json_is_complete() -> None:
-    hacs = json.loads((REPO / "hacs.json").read_text())
+    raw = (REPO / "hacs.json").read_bytes()
+    # Plain UTF-8, without a byte-order mark an editor might add.
+    assert not raw.startswith(b"\xef\xbb\xbf")
+    hacs = json.loads(raw)
+    assert isinstance(hacs, dict)
+    assert set(hacs) <= set(HACS_JSON_KEYS), set(hacs) - set(HACS_JSON_KEYS)
+    for key, value in hacs.items():
+        assert isinstance(value, HACS_JSON_KEYS[key]), key
     assert hacs["name"]
-    assert hacs["homeassistant"]
+    # The oldest Home Assistant it runs on, as the manifest's code needs.
+    assert hacs["homeassistant"] == "2026.3.0"
 
 
 def test_brand_images_ship_inside_the_component() -> None:
