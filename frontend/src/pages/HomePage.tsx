@@ -7,6 +7,8 @@ import Icon from '../components/base/Icon';
 import Tile, { onColorOf } from '../components/tiles/Tile';
 import { TravelCard } from '../components/travel/Travel';
 import { CoverTile } from '../components/cover/Cover';
+import BetterLightingCard from '../components/tiles/BetterLightingCard';
+import { isRoomLight } from '../wall/betterLighting';
 import { StyledColumn, tileGrid } from '../components/base/ui';
 import ApplianceTile from '../components/tiles/ApplianceTile';
 import { useAppliances } from '../hooks/useAppliances';
@@ -246,10 +248,21 @@ const Favorites: React.FC = () => {
   const t = useT();
   const { personal } = useLayoutContext();
   const ids = useIdList(hass => personal.favorites.filter(id => hass.states[id]));
+  // A Better Lighting room is drawn as on the room's page, not as a plain light.
+  const rooms = useHassSelector(hass => ids.filter(id => isRoomLight(id, hass.states[id]?.attributes)).join(' '), '');
   if (!ids.length) return <StyledEmpty>{t('favorites_empty')}</StyledEmpty>;
+  const room = new Set(rooms.split(' '));
   return (
     <StyledTileGrid>
-      {ids.map(id => (domainOf(id) === 'cover' ? <CoverTile key={id} entityId={id} /> : <Tile key={id} entityId={id} showArea />))}
+      {ids.map(id =>
+        room.has(id) ? (
+          <BetterLightingCard key={id} entityId={id} />
+        ) : domainOf(id) === 'cover' ? (
+          <CoverTile key={id} entityId={id} />
+        ) : (
+          <Tile key={id} entityId={id} showArea />
+        )
+      )}
     </StyledTileGrid>
   );
 };

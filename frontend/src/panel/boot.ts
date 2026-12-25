@@ -8,6 +8,7 @@ import { attach, detach } from './mount';
 import { setEntryUrl } from './entry';
 import { setNarrow, setPanelMode } from './mode';
 import { setHass } from '../ha/store';
+import { leaveDashboard } from '../layout/ui';
 import type { Hass } from '../ha/types';
 
 class MobileDashboardPanel extends HTMLElement {
@@ -65,6 +66,8 @@ class MobileDashboardPanel extends HTMLElement {
 
   disconnectedCallback(): void {
     detach(this);
+    // Another of Home Assistant's pages opened: next time, the dashboard opens at home.
+    leaveDashboard();
   }
 }
 

@@ -76,3 +76,14 @@ export function pushBack(onBack: () => void): () => void {
     setTimeout(flush, 0);
   };
 }
+
+/**
+ * Forget everything open, without stepping back: the dashboard was left
+ * for another of Home Assistant's pages, so the history now ends somewhere
+ * else, and stepping back would leave that page instead.
+ */
+export function forgetBack(): void {
+  for (const entry of stack) entry.popped = true;
+  stack.length = 0;
+  staged = 0;
+}

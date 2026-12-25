@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { PageId } from './types';
-import { pushBack } from '../lib/back';
+import { forgetBack, pushBack } from '../lib/back';
 
 /**
  * What is on screen: the page, the room opened on it, whether the user is
@@ -76,6 +76,17 @@ export const setEditing = (editing: boolean): void => set({ editing });
 export const openSheet = (sheet: SheetRequest): void => set({ sheet });
 export const closeSheet = (): void => set({ sheet: null });
 export const openEntity = (entityId: string): void => set({ sheet: { kind: 'entity', entityId } });
+
+/**
+ * Left for another of Home Assistant's pages: opened again, the dashboard is
+ * at home, as after a while in the background -- whatever was open is not
+ * kept, nor the way back through it.
+ */
+export function leaveDashboard(): void {
+  forgetBack();
+  visited.length = 0;
+  set({ page: 'home', room: null, sheet: null, editing: false });
+}
 
 /**
  * Back from the background after a while -- the app switched away from and

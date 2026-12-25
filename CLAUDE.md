@@ -715,6 +715,19 @@ import a wall component.
   server and the mock draw `@mdi/js` paths through `setIconFallback`, which only
   `src/dev` calls — so the production build carries no icon set. A test checks the
   mock does not ship.
+- **Custom icon sets come with Lovelace's resources, not with Home Assistant**:
+  hass-hue-icons, custom-brand-icons and Better Lighting's icons are dashboard
+  resources, which Home Assistant loads only when a Lovelace dashboard opens. In
+  this panel, opened from the sidebar or as the start page, `ha-icon` then finds no
+  set and draws nothing -- and never looks again. `lib/iconSets.ts` loads the
+  `module` resources (`lovelace/resources`, open to every user) the first time an
+  icon of a missing set is drawn, and `Icon` remounts its element once they have.
+  *Failure: `hue:` icons empty on the phone, there on the computer that had a
+  dashboard open first.*
+- **`recorder/statistic_during_period` takes `calendar` beside `fixed_period`, not
+  inside it**: `{calendar: {period: 'day'}}`. Nested, Home Assistant refuses the
+  message, and a fallback chained only on success never runs.
+  *Failure: today's water meter showed "–" while its details had the numbers.*
 - **Details beyond ours are Home Assistant's**: `hass-more-info` opens its own
   dialog (history, settings, every attribute; a camera's live stream). Dispatch it,
   and `hass-toggle-menu`, from the panel host (`panel/host.ts`) — a node inside a

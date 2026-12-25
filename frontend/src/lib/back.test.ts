@@ -98,3 +98,19 @@ describe('pushBack', () => {
     expect(fake.at()).toBe(1);
   });
 });
+
+describe('forgetBack', () => {
+  it('lets go of everything open without stepping back', async () => {
+    const { forgetBack } = await import('./back');
+    const closed = vi.fn();
+    const release = pushBack(closed);
+    const at = fake.at();
+    forgetBack();
+    release();
+    vi.runAllTimers();
+    expect(fake.at()).toBe(at);
+    fake.back();
+    vi.runAllTimers();
+    expect(closed).not.toHaveBeenCalled();
+  });
+});

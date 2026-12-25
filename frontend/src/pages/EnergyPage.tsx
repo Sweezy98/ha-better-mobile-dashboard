@@ -110,21 +110,20 @@ function useToday(ids: string[]): Record<string, number> {
   useEffect(() => {
     if (!ready || !key) return;
     let alive = true;
+    const midnight = new Date(now);
+    midnight.setHours(0, 0, 0, 0);
+    const fromHistory = (id: string) => todayFromHistory(id, midnight).catch(() => null);
     Promise.all(
       key.split(',').map(id =>
         callWS<{ change?: number | null }>({
           type: 'recorder/statistic_during_period',
           statistic_id: id,
           types: ['change'],
-          fixed_period: { calendar: { period: 'day' } },
+          calendar: { period: 'day' },
         })
-          .then(async result => {
-            if (typeof result.change === 'number') return [id, result.change] as const;
-            const midnight = new Date(now);
-            midnight.setHours(0, 0, 0, 0);
-            return [id, await todayFromHistory(id, midnight).catch(() => null)] as const;
-          })
-          .catch(() => [id, null] as const)
+          .then(async result => [id, typeof result.change === 'number' ? result.change : await fromHistory(id)] as const)
+          // No statistics for it (no state class, say): its readings since midnight.
+          .catch(async () => [id, await fromHistory(id)] as const)
       )
     ).then(results => {
       if (!alive) return;

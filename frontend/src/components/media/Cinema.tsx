@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { u } from '../../theme/theme';
 import { card, pressable } from '../../theme/glass';
@@ -35,13 +35,16 @@ import {
 } from '../../wall/media';
 import { formatNumber } from '../../wall/support';
 import theme from '../../theme/theme';
+import { hasIconSet, loadIconSets, useIconSetsVersion } from '../../lib/iconSets';
 
-const iconSets = (): string[] =>
-  ['phu', 'si'].filter(
-    prefix =>
-      Boolean(customElements.get('ha-icon')) &&
-      Boolean((window as unknown as { customIcons?: Record<string, unknown> }).customIcons?.[prefix])
-  );
+/** The brand icon sets there are, of those app names are known in; loaded with the dashboard's resources if need be. */
+function useIconSets(): string[] {
+  useIconSetsVersion();
+  useEffect(() => {
+    if (customElements.get('ha-icon') && !hasIconSet('phu') && !hasIconSet('si')) void loadIconSets();
+  }, []);
+  return ['phu', 'si'].filter(prefix => Boolean(customElements.get('ha-icon')) && hasIconSet(prefix));
+}
 
 /** The player that has the most going on, of the cinema's players, kept in step with the house. */
 function useActive(config: MediaConfig): string | undefined {
@@ -105,6 +108,7 @@ const StyledCinemaCard = styled.button`
 
 /** The home cinema on the media page: what plays, how loud. Tapped, all of it. */
 export const CinemaCard: React.FC<{ cinema: Cinema; index: number }> = ({ cinema, index }) => {
+  const iconSets = useIconSets();
   const t = useT();
   const config = mediaConfig(cinema.entity, cinema.options);
   const activeId = useActive(config);
@@ -119,7 +123,7 @@ export const CinemaCard: React.FC<{ cinema: Cinema; index: number }> = ({ cinema
   return (
     <StyledCinemaCard type='button' onClick={() => openSheet({ kind: 'cinema', index })}>
       <span className='art' style={art ? { backgroundImage: `url("${art}")` } : undefined}>
-        {!art && <Icon icon={appIcon(app, iconSets()) ?? 'mdi:theater'} />}
+        {!art && <Icon icon={appIcon(app, iconSets) ?? 'mdi:theater'} />}
       </span>
       <span style={{ minWidth: 0 }}>
         <div className='name'>{cinema.name || shortName(main, config.main)}</div>
@@ -255,6 +259,7 @@ const playerCall = (entityId: string, service: string, data?: Record<string, unk
   void callService('media_player', service, data, { entity_id: entityId });
 
 const NowPlaying: React.FC<{ config: MediaConfig }> = ({ config }) => {
+  const iconSets = useIconSets();
   const t = useT();
   const activeId = useActive(config);
   const active = useEntity(activeId);
@@ -269,7 +274,7 @@ const NowPlaying: React.FC<{ config: MediaConfig }> = ({ config }) => {
   return (
     <StyledNow>
       <span className='art' style={art ? { backgroundImage: `url("${art}")` } : undefined}>
-        {!art && <Icon icon={appIcon(app, iconSets()) ?? 'mdi:play-circle'} />}
+        {!art && <Icon icon={appIcon(app, iconSets) ?? 'mdi:play-circle'} />}
       </span>
       <span style={{ minWidth: 0 }}>
         <div className='title'>{(active.attributes.media_title as string | undefined) || app || formatState(hass, active)}</div>
@@ -317,9 +322,10 @@ const NowPlaying: React.FC<{ config: MediaConfig }> = ({ config }) => {
 };
 
 const Preset: React.FC<{ preset: MediaPreset }> = ({ preset }) => {
+  const iconSets = useIconSets();
   const player = useEntity(preset.entity);
   const active = presetActive(preset, player);
-  const icon = preset.icon || appIcon(preset.name || preset.value, iconSets()) || 'mdi:play-box-outline';
+  const icon = preset.icon || appIcon(preset.name || preset.value, iconSets) || 'mdi:play-box-outline';
   const press = async () => {
     for (const call of presetCalls(preset, player)) {
       const target = call.domain === 'media_player' ? { entity_id: preset.entity } : undefined;

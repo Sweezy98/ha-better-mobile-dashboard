@@ -155,25 +155,32 @@ const PeopleChip: React.FC<{ editing: boolean; off: boolean; controls?: React.Re
   );
   const people = joined ? joined.split(',').map(item => item.split(':')) : [];
   const home = people.filter(([, state]) => state === 'home');
-  // Only the faces of who is home; with nobody home, no chip at all.
-  if (!home.length && !editing) return null;
+  // The faces of who is home; with nobody home, it says so. Only a house without people has no chip.
+  if (!people.length && !editing) return null;
   const hass = getHass();
   return (
     <StyledChip type='button' data-off={off} onClick={() => !editing && openSheet({ kind: 'people' })}>
-      <span className='avatars'>
-        {home.slice(0, 3).map(([id]) => {
-          const entity = hass?.states[id];
-          const picture = entityPicture(hass, entity);
-          return picture ? (
-            <img key={id} src={picture} alt='' />
-          ) : (
-            <span key={id} className='initial'>
-              {((entity?.attributes.friendly_name as string | undefined) ?? '?').charAt(0)}
-            </span>
-          );
-        })}
-      </span>
-      {home.length ? t('n_home', { n: home.length }) : t('chip_people')}
+      {!home.length && people.length > 0 && (
+        <span className='chip-icon'>
+          <Icon icon='mdi:home-export-outline' />
+        </span>
+      )}
+      {home.length > 0 && (
+        <span className='avatars'>
+          {home.slice(0, 3).map(([id]) => {
+            const entity = hass?.states[id];
+            const picture = entityPicture(hass, entity);
+            return picture ? (
+              <img key={id} src={picture} alt='' />
+            ) : (
+              <span key={id} className='initial'>
+                {((entity?.attributes.friendly_name as string | undefined) ?? '?').charAt(0)}
+              </span>
+            );
+          })}
+        </span>
+      )}
+      {home.length ? t('n_home', { n: home.length }) : people.length ? t('nobody_home') : t('chip_people')}
       {controls}
     </StyledChip>
   );
