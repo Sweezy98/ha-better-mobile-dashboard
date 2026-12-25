@@ -206,7 +206,7 @@ const StyledChoices = styled.div`
   }
 
   button + button {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-top: 1px solid rgba(var(--bmd-ink), 0.06);
   }
 
   .name {
@@ -293,8 +293,8 @@ const StyledChip = styled.button`
   font-size: ${u(0.98)};
   font-weight: 600;
   color: ${({ theme }) => theme.text.secondary};
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(var(--bmd-ink), 0.05);
+  border: 1px solid rgba(var(--bmd-ink), 0.08);
   transition:
     background 0.2s ease,
     color 0.2s ease,

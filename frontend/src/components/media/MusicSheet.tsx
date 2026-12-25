@@ -87,7 +87,7 @@ const StyledPlayers = styled.div`
   }
 
   button[aria-pressed='true'] {
-    color: #fff;
+    color: var(--bmd-strong);
     background: color-mix(in srgb, ${({ theme }) => theme.colors.media} 40%, transparent);
   }
 
@@ -101,8 +101,8 @@ const StyledSearch = styled.input`
   box-sizing: border-box;
   padding: ${u(0.9)} ${u(1.1)};
   border-radius: ${u(1.2)};
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(var(--bmd-ink), 0.12);
+  background: rgba(var(--bmd-ink), 0.04);
   color: inherit;
   font: inherit;
   font-size: ${u(1.05)};

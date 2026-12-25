@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { StyleSheetManager, ThemeProvider } from 'styled-components';
-import theme from './theme/theme';
+import theme, { themeVariables } from './theme/theme';
+import { useDarkMode } from './theme/useDarkMode';
 import GlobalStyle from './theme/global';
 import { LayoutProvider } from './layout/LayoutProvider';
 import Shell from './components/app/Shell';
@@ -39,13 +40,25 @@ const App: React.FC<{ styleTarget: HTMLElement }> = ({ styleTarget }) => {
   const ref = useRef<HTMLDivElement>(null);
   const mode = usePanelMode();
   useUnit(ref, mode === 'dashboard');
+  const dark = useDarkMode();
+  const variables = useMemo(() => themeVariables(dark), [dark]);
+  // The panel behind the dashboard too, so no dark edge shows in light.
+  useLayoutEffect(() => {
+    const root = ref.current?.getRootNode();
+    if (root instanceof ShadowRoot) (root.host as HTMLElement).style.setProperty('--bmd-host-page', variables['--bmd-page']);
+  }, [variables]);
   return (
     // disableCSSOMInjection: rules go in as text, so they survive the
     // container moving to the next panel element (see panel/mount).
     <StyleSheetManager target={styleTarget} disableCSSOMInjection>
       <ThemeProvider theme={theme}>
         <GlobalStyle />
-        <div ref={ref} className='bmd-root' style={{ width: '100%', height: '100%', '--u': '12px' } as React.CSSProperties}>
+        <div
+          ref={ref}
+          className='bmd-root'
+          data-theme={dark ? 'dark' : 'light'}
+          style={{ width: '100%', height: '100%', '--u': '12px', ...variables } as React.CSSProperties}
+        >
           <LayoutProvider>{mode === 'editor' ? <EditorPage /> : <Shell />}</LayoutProvider>
         </div>
       </ThemeProvider>

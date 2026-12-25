@@ -261,7 +261,7 @@ const StyledWeather = styled.button`
     overflow: hidden;
     margin-top: ${u(1)};
     padding-top: ${u(0.8)};
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    border-top: 1px solid rgba(var(--bmd-ink), 0.07);
   }
 
   .hour {
@@ -345,7 +345,7 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
   ].filter((fact): fact is { icon: string; label: string; value: string } => Boolean(fact));
   return (
     <StyledWeather type='button' onClick={() => openSheet({ kind: 'weather', entityId })}>
-      <img className='now-icon' src={weatherIconUrl(entity.state, night)} alt='' />
+      <img className='now-icon' data-weather='' src={weatherIconUrl(entity.state, night)} alt='' />
       <span className='now'>
         <span className='reading'>
           <span className='number'>{temperature === null ? '–' : `${formatNumber(temperature, language, 1)}°`}</span>
@@ -385,7 +385,7 @@ export const WeatherGlance: React.FC<{ entityId: string; outside: string[] }> = 
           {days.map((entry, index) => (
             <span className='hour' key={entry.datetime}>
               <span className='time'>{index === 0 ? t('today') : formatWeekday(new Date(entry.datetime), language)}</span>
-              <img src={weatherIconUrl(entry.condition, false)} alt='' />
+              <img data-weather='' src={weatherIconUrl(entry.condition, false)} alt='' />
               <span className='temp'>
                 {entry.temperature === undefined ? '–' : `${formatNumber(entry.temperature, language, 0)}°`}
                 {entry.templow !== undefined && <span className='low'> {formatNumber(entry.templow, language, 0)}°</span>}

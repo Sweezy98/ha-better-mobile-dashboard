@@ -83,6 +83,8 @@ export interface Hass {
   user?: HassUser;
   language: string;
   locale?: { language: string; time_format?: string };
+  /** The user's theme as Home Assistant resolved it: dark, light, or the system's (Auto). */
+  themes?: { darkMode?: boolean };
   config: { unit_system: { temperature: string }; time_zone?: string; location_name?: string; latitude?: number; longitude?: number };
   connection: Connection;
   callService(domain: string, service: string, data?: Record<string, unknown>, target?: Record<string, unknown>): Promise<unknown>;

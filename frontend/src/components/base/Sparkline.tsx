@@ -57,12 +57,12 @@ const Sparkline: React.FC<{ points: Point[] | null; color: string; height?: numb
     <svg viewBox={`0 0 ${path.width} ${height}`} preserveAspectRatio='none' style={{ width: '100%', height, display: 'block' }}>
       <defs>
         <linearGradient id={id} x1='0' x2='0' y1='0' y2='1'>
-          <stop offset='0%' stopColor={color} stopOpacity='0.35' />
-          <stop offset='100%' stopColor={color} stopOpacity='0' />
+          <stop offset='0%' style={{ stopColor: color }} stopOpacity='0.35' />
+          <stop offset='100%' style={{ stopColor: color }} stopOpacity='0' />
         </linearGradient>
       </defs>
       <path d={path.area} fill={`url(#${id})`} />
-      <path d={path.line} fill='none' stroke={color} strokeWidth='2.5' strokeLinecap='round' vectorEffect='non-scaling-stroke' />
+      <path d={path.line} fill='none' style={{ stroke: color }} strokeWidth='2.5' strokeLinecap='round' vectorEffect='non-scaling-stroke' />
     </svg>
   );
 };

@@ -254,7 +254,7 @@ const StyledSceneList = styled.div`
   }
 
   button + button {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-top: 1px solid rgba(var(--bmd-ink), 0.06);
   }
 
   .glyph {
@@ -346,7 +346,7 @@ const SceneSheet: React.FC<{
   const t = useT();
   return (
     <Sheet open onClose={onClose} title={title} leading={<Icon icon='mdi:palette-outline' />}>
-      <span style={{ marginTop: 'calc(var(--u) * -1)', color: 'rgba(255,255,255,0.62)' }}>{t('bl_scenes')}</span>
+      <span style={{ marginTop: 'calc(var(--u) * -1)', color: 'rgba(var(--bmd-ink), 0.62)' }}>{t('bl_scenes')}</span>
       <StyledSceneList>
         {options.map(option => (
           <button
@@ -469,7 +469,7 @@ const BetterLightingCard: React.FC<{ entityId: string; name?: string }> = ({ ent
           <Slider
             value={on ? percent : 0}
             height={2.8}
-            color={on ? glow : 'rgba(255,255,255,0.25)'}
+            color={on ? glow : 'rgba(var(--bmd-ink), 0.25)'}
             ariaLabel={t('brightness')}
             onChange={brightness_pct => void callService('light', 'turn_on', { brightness_pct }, { entity_id: entityId })}
           />

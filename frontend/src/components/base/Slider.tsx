@@ -6,7 +6,7 @@ const StyledTrack = styled.div<{ $height: number }>`
   position: relative;
   height: ${({ $height }) => u($height)};
   border-radius: ${({ $height }) => u($height / 2)};
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--bmd-ink), 0.08);
   overflow: hidden;
   cursor: pointer;
   /* Sideways is ours; up and down still scroll the page. */

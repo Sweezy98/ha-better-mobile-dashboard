@@ -13,8 +13,9 @@ pinned — is **saved per person** and follows you to every device you sign in o
 publish an arrangement as everyone's default.
 
 It is not a Lovelace dashboard but one React app that Home Assistant serves as a panel, sibling
-of [Better Wall Dashboard] and drawn in the same frosted glass. States, units and icons are
-Home Assistant's own, so everything reads in your language, exactly as it does elsewhere in
+of [Better Wall Dashboard] and drawn in the same frosted glass — dark, or light, as your
+Home Assistant profile's theme setting has it (Auto follows the phone). States, units and icons
+are Home Assistant's own, so everything reads in your language, exactly as it does elsewhere in
 Home Assistant.
 
 <p>
@@ -28,6 +29,15 @@ Home Assistant.
   <img src="images/screenshots/security.jpg" width="200" alt="Security">
   <img src="images/screenshots/media.jpg" width="200" alt="Media">
   <img src="images/screenshots/weather.jpg" width="200" alt="The weather">
+</p>
+
+In Home Assistant's light theme — the same glass, over the mountains by day:
+
+<p>
+  <img src="images/screenshots/light-home.jpg" width="200" alt="Home, light">
+  <img src="images/screenshots/light-room.jpg" width="200" alt="A room, light">
+  <img src="images/screenshots/light-sheet.jpg" width="200" alt="A Better Lighting room's details, light">
+  <img src="images/screenshots/light-weather.jpg" width="200" alt="The weather, light">
 </p>
 
 ## The pages
@@ -152,8 +162,10 @@ it is saved. **Import from wall dashboard** carries over what Better Wall Dashbo
 knows.
 
 **For yourself, on your phone.** Favorites and quick actions (the pencil on Home — where each
-quick action can also be renamed — the star on a tile, or the + beside each), and the background picture — from Home Assistant's media library, darker
-or blurred as you like — under *System → Settings*.
+quick action can also be renamed — the star on a tile, or the + beside each), and the background
+picture — from Home Assistant's media library, darker or blurred as you like — under
+*System → Settings*. Dark or light is your Home Assistant profile's theme setting, changed there
+and followed at once; the mountains come by night or by day to match.
 
 ## Installation
 

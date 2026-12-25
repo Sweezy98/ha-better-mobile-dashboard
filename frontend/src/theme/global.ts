@@ -29,6 +29,12 @@ const GlobalStyle = createGlobalStyle`
     margin: 0;
   }
 
+  /* The weather icons' clouds are near white, drawn for dark glass: in the
+     light look a shade darker with a soft shadow round them, so they read. */
+  .bmd-root[data-theme='light'] img[data-weather] {
+    filter: brightness(0.78) saturate(1.4) drop-shadow(0 1px 2px rgba(30, 45, 70, 0.3));
+  }
+
   :where(.bmd-root img) {
     user-select: none;
     -webkit-user-drag: none;

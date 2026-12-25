@@ -46,7 +46,7 @@ const StyledStat = styled.button`
   }
 
   .ring .track {
-    stroke: rgba(255, 255, 255, 0.08);
+    stroke: rgba(var(--bmd-ink), 0.08);
   }
 
   .ring .fill {

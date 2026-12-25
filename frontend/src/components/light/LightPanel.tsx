@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import styled from 'styled-components';
-import { u } from '../../theme/theme';
+import { tintText, u } from '../../theme/theme';
 import theme from '../../theme/theme';
 import Icon from '../base/Icon';
 import Slider from '../base/Slider';
@@ -114,7 +114,7 @@ const StyledPanel = styled.div`
     width: 1px;
     align-self: stretch;
     margin: ${u(0.5)} ${u(0.2)};
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(var(--bmd-ink), 0.12);
   }
 
   .mode {
@@ -131,7 +131,7 @@ const StyledPanel = styled.div`
   .mode[data-selected='true'] {
     color: ${theme.text.primary};
     background: ${theme.surface.pressed};
-    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.8);
+    box-shadow: inset 0 0 0 2px rgba(var(--bmd-ink), 0.8);
   }
 
   .mode.power[aria-pressed='true'] {
@@ -166,7 +166,7 @@ const StyledPanel = styled.div`
     width: ${u(3.4)};
     height: ${u(3.4)};
     border-radius: 50%;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+    box-shadow: inset 0 0 0 1px rgba(var(--bmd-ink), 0.15);
     transition: transform 0.15s ease;
   }
 
@@ -289,7 +289,7 @@ const StyledColumn = styled.div<{ $color: string }>`
   cursor: pointer;
   /* The column takes the finger, or the sheet would scroll instead. */
   touch-action: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--bmd-ink), 0.06);
 
   &:focus-visible {
     outline: 2px solid ${theme.colors.accent};
@@ -646,7 +646,7 @@ const LightPanel: React.FC<{ entity: HassEntity; area: string }> = ({ entity, ar
   return (
     <StyledPanel style={{ '--on-color': on ? color : theme.text.secondary } as React.CSSProperties}>
       <div className='hero'>
-        <div className='state' style={on ? { color } : undefined}>
+        <div className='state' style={on ? { color: tintText(color) } : undefined}>
           {state}
         </div>
         <div className='since'>{relativeTime(entity.last_changed, t, now)}</div>

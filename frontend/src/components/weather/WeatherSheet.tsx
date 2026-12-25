@@ -132,7 +132,7 @@ const StyledDays = styled.div`
   }
 
   .day + .day {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-top: 1px solid rgba(var(--bmd-ink), 0.06);
   }
 
   .name {
@@ -159,7 +159,7 @@ const StyledDays = styled.div`
     position: relative;
     height: ${u(0.45)};
     border-radius: ${u(0.25)};
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(var(--bmd-ink), 0.08);
   }
 
   .bar span {

@@ -41,7 +41,7 @@ export const StyledHint = styled.p`
 const StyledDivider = styled.div`
   height: 0;
   margin: 0 ${u(-0.8)} 0 ${u(-1.2)};
-  border-top: 2px dashed rgba(255, 255, 255, 0.14);
+  border-top: 2px dashed rgba(var(--bmd-ink), 0.14);
 `;
 
 interface OrderListProps<T extends string> {

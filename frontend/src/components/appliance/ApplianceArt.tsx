@@ -19,23 +19,23 @@ const StyledArt = styled.svg`
   overflow: visible;
 
   .aa-body {
-    fill: rgba(255, 255, 255, 0.1);
-    stroke: rgba(255, 255, 255, 0.28);
+    fill: rgba(var(--bmd-ink), 0.1);
+    stroke: rgba(var(--bmd-ink), 0.28);
     stroke-width: 1;
   }
 
   .aa-panel {
-    fill: rgba(255, 255, 255, 0.07);
+    fill: rgba(var(--bmd-ink), 0.07);
   }
 
   .aa-line {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.22);
+    stroke: rgba(var(--bmd-ink), 0.22);
     stroke-width: 0.8;
   }
 
   .aa-handle {
-    fill: rgba(255, 255, 255, 0.32);
+    fill: rgba(var(--bmd-ink), 0.32);
   }
 
   .aa-screen {
@@ -54,13 +54,13 @@ const StyledArt = styled.svg`
 
   .aa-glass {
     fill: rgba(10, 16, 24, 0.7);
-    stroke: rgba(255, 255, 255, 0.18);
+    stroke: rgba(var(--bmd-ink), 0.18);
     stroke-width: 0.8;
   }
 
   .aa-track {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.12);
+    stroke: rgba(var(--bmd-ink), 0.12);
   }
 
   .aa-progress {
@@ -232,7 +232,7 @@ const Dishwasher: React.FC<Omit<ApplianceArtProps, 'kind' | 'label' | 'color'>> 
 /** Clothes in the drum: a few soft shapes, turned while it runs. */
 const Clothes: React.FC<{ spinning: boolean; color: string }> = ({ spinning, color }) => (
   <g className={spinning ? 'aa-spin' : undefined} style={{ transformOrigin: '50px 60px' }}>
-    <path className='aa-cloth' fill={color} d='M38 66 q6 -8 14 -2 q4 4 -2 8 q-8 4 -12 -6 z' opacity='0.55' />
+    <path className='aa-cloth' style={{ fill: color }} d='M38 66 q6 -8 14 -2 q4 4 -2 8 q-8 4 -12 -6 z' opacity='0.55' />
     <path className='aa-cloth' fill='rgba(255,255,255,0.55)' d='M54 50 q8 -2 9 6 q0 5 -6 4 q-6 -2 -3 -10 z' />
     <path className='aa-cloth' fill='rgba(255,180,120,0.55)' d='M42 52 q3 -6 9 -3 q2 4 -4 6 z' />
   </g>

@@ -1,5 +1,5 @@
 import styled, { useTheme } from 'styled-components';
-import { u } from '../../theme/theme';
+import { u, ink } from '../../theme/theme';
 import Icon from '../base/Icon';
 import { useEntity, useLanguage, useT } from '../../wall/compat';
 import { useTick } from '../../wall/compat';
@@ -42,13 +42,13 @@ const RadarDial: React.FC<{ lightning: Lightning; range: number }> = ({ lightnin
   return (
     <div className='radar'>
       <svg viewBox='-56 -56 112 112' aria-hidden='true'>
-        <g fill='none' stroke='rgba(255, 255, 255, 0.08)' strokeWidth={1.5}>
+        <g fill='none' style={{ stroke: ink(0.08) }} strokeWidth={1.5}>
           <circle r={R} />
           <circle r={R / 2} />
           <path d={`M 0 ${-R} V ${R} M ${-R} 0 H ${R}`} strokeWidth={1} />
         </g>
         {/* North, as a tick on the outer ring. */}
-        <path d={`M 0 ${-R - 5} V ${-R + 5}`} stroke='rgba(255, 255, 255, 0.35)' strokeWidth={2} strokeLinecap='round' />
+        <path d={`M 0 ${-R - 5} V ${-R + 5}`} style={{ stroke: ink(0.35) }} strokeWidth={2} strokeLinecap='round' />
         {/* Oldest first, so the newest is drawn on top. */}
         {[...lightning.strikes].reverse().map((strike, index) => {
           const at = radarPoint(strike, range);
@@ -59,12 +59,12 @@ const RadarDial: React.FC<{ lightning: Lightning; range: number }> = ({ lightnin
               cx={at.x * R}
               cy={at.y * R}
               r={first ? 3.6 : 2.4}
-              fill={theme.colors.warm}
+              style={{ fill: theme.colors.warm }}
               opacity={1 - 0.75 * age(strike.time)}
             />
           );
         })}
-        <circle r={3.6} fill='#fff' stroke='#1c1c20' strokeWidth={1.8} />
+        <circle r={3.6} style={{ fill: 'var(--bmd-marker)', stroke: 'var(--bmd-marker-ring)' }} strokeWidth={1.8} />
       </svg>
     </div>
   );

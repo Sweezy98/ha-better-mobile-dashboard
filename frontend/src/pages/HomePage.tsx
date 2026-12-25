@@ -175,7 +175,7 @@ const StyledQuickButton = styled.button`
 
   &[data-on='true'] .square {
     color: var(--tint);
-    background-color: color-mix(in srgb, var(--tint) 18%, rgba(255, 255, 255, 0.04));
+    background-color: color-mix(in srgb, var(--tint) 18%, rgba(var(--bmd-ink), 0.04));
     border-color: color-mix(in srgb, var(--tint) 35%, transparent);
   }
 

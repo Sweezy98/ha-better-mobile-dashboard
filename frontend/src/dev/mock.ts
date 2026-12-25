@@ -628,6 +628,17 @@ const connection = {
 } as unknown as Connection;
 
 export function createMockHass(listener: (hass: Hass) => void): Hass {
+  // Home Assistant's own light theme around the editor, as a light profile has it.
+  if (new URLSearchParams(location.search).get('theme') === 'light') {
+    const root = document.documentElement.style;
+    root.setProperty('--primary-background-color', '#fafafa');
+    root.setProperty('--secondary-background-color', '#e5e5e5');
+    root.setProperty('--card-background-color', '#ffffff');
+    root.setProperty('--app-header-background-color', '#ffffff');
+    root.setProperty('--primary-text-color', '#212121');
+    root.setProperty('--secondary-text-color', '#727272');
+    root.setProperty('--divider-color', 'rgba(0, 0, 0, 0.12)');
+  }
   onChange = listener;
   hass = {
     states: { ...states },
@@ -637,6 +648,7 @@ export function createMockHass(listener: (hass: Hass) => void): Hass {
     floors,
     user: { id: 'mock', name: 'Jakob Huber', is_admin: new URLSearchParams(location.search).get('user') !== 'guest' },
     language: new URLSearchParams(location.search).get('lang') ?? 'en',
+    themes: { darkMode: new URLSearchParams(location.search).get('theme') !== 'light' },
     config: { unit_system: { temperature: '°C' } },
     connection,
     callService,

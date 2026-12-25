@@ -37,7 +37,12 @@ export const StyledDock = styled.div`
   z-index: 10;
   padding: ${u(1.8)} max(${u(1)}, ${safeArea('left')}) max(${u(1.4)}, calc(${safeArea('bottom')} + ${u(0.5)}))
     max(${u(1)}, ${safeArea('right')});
-  background: linear-gradient(to bottom, rgba(14, 14, 16, 0), rgba(14, 14, 16, 0.88) ${u(1.8)}, rgba(14, 14, 16, 0.97));
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--bmd-fade-bar), 0),
+    rgba(var(--bmd-fade-bar), 0.88) ${u(1.8)},
+    rgba(var(--bmd-fade-bar), 0.97)
+  );
   /* Swipes that start here are the system's or nobody's: never a scroll of
      the page, never a tap on what is behind. */
   touch-action: none;
@@ -57,7 +62,7 @@ const StyledNav = styled.nav`
   border-radius: 999px;
   ${({ theme }) => glass(theme.surface.bar, 22)}
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 1px 0 var(--bmd-highlight),
     0 ${u(0.6)} ${u(2.4)} rgba(0, 0, 0, 0.45);
 `;
 
@@ -83,7 +88,7 @@ const StyledRow = styled.div`
     width: var(--unit);
     border-radius: 999px;
     background: color-mix(in srgb, ${({ theme }) => theme.colors.accent} 26%, transparent);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 0 0 1px rgba(var(--bmd-ink), 0.07);
     transition: left 0.38s cubic-bezier(0.3, 1.2, 0.4, 1);
     pointer-events: none;
   }
@@ -130,7 +135,7 @@ const StyledItem = styled.button`
   }
 
   &[aria-current='page'] {
-    color: #fff;
+    color: var(--bmd-strong);
   }
 
   .dot {
@@ -141,7 +146,7 @@ const StyledItem = styled.button`
     height: ${u(0.7)};
     border-radius: 50%;
     background: var(--dot, ${({ theme }) => theme.colors.alert});
-    box-shadow: 0 0 0 2px rgba(22, 22, 26, 0.9);
+    box-shadow: 0 0 0 2px var(--bmd-ring);
   }
 `;
 

@@ -268,7 +268,7 @@ const Tile: React.FC<TileProps> = ({ entityId, showArea }) => {
             min={0}
             max={100}
             height={1.6}
-            color={active ? color : 'rgba(255,255,255,0.25)'}
+            color={active ? color : 'rgba(var(--bmd-ink), 0.25)'}
             onChange={value => void setBrightness(entityId, value)}
             disabled={unavailable}
             ariaLabel={t('brightness')}

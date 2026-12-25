@@ -2,6 +2,8 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import styled from 'styled-components';
 import { u, safeArea } from '../../theme/theme';
 import backgroundUrl from '../../assets/background.jpg';
+import lightBackgroundUrl from '../../assets/background-light.jpg';
+import { useDarkMode } from '../../theme/useDarkMode';
 import BottomNav, { StyledDock } from './BottomNav';
 import EditBar from './EditBar';
 import SheetHost from '../sheets/SheetHost';
@@ -26,7 +28,7 @@ const StyledShell = styled.div`
   height: 100%;
   overflow: hidden;
   isolation: isolate;
-  background: #131313;
+  background: var(--bmd-page);
 
   /* The user's picture -- Better Wall Dashboard's mountains by default --
      darkened and blurred as they set it. Blurred a little larger than the
@@ -35,7 +37,7 @@ const StyledShell = styled.div`
     position: absolute;
     inset: calc(var(--blur, 0px) * -2);
     z-index: -1;
-    background: #131313 center / cover no-repeat;
+    background: var(--bmd-page) center / cover no-repeat;
     filter: blur(var(--blur, 0px));
   }
 
@@ -43,7 +45,10 @@ const StyledShell = styled.div`
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(rgba(10, 10, 10, var(--dim)), rgba(10, 10, 10, min(0.97, calc(var(--dim) + 0.08))));
+    background: linear-gradient(
+      rgba(var(--bmd-dim), calc(var(--dim) * var(--bmd-dim-scale))),
+      rgba(var(--bmd-dim), calc(min(0.97, calc(var(--dim) + 0.08)) * var(--bmd-dim-scale)))
+    );
   }
 `;
 
@@ -51,7 +56,8 @@ const StyledShell = styled.div`
 const Background: React.FC = () => {
   const { personal } = useLayoutContext();
   const { image, dim, blur } = personal.background;
-  const url = useImageUrl(image, backgroundUrl);
+  // The mountains by night, or by day in the light look; a picture of the user's own stays as it is.
+  const url = useImageUrl(image, useDarkMode() ? backgroundUrl : lightBackgroundUrl);
   return (
     <div
       className='bg'

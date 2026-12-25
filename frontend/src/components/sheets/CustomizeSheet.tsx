@@ -13,6 +13,8 @@ import { closeSheet } from '../../layout/ui';
 import { useImageUrl } from '../../hooks/useImageUrl';
 import { openEditor } from '../../panel/navigate';
 import backgroundUrl from '../../assets/background.jpg';
+import lightBackgroundUrl from '../../assets/background-light.jpg';
+import { useDarkMode } from '../../theme/useDarkMode';
 import theme from '../../theme/theme';
 
 const StyledList = styled(StyledCard)`
@@ -24,20 +26,20 @@ const StyledPreview = styled.div`
   height: ${u(11)};
   border-radius: ${u(1.4)};
   overflow: hidden;
-  background: #131313 center / cover no-repeat;
+  background: var(--bmd-page) center / cover no-repeat;
 
   &::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: rgba(10, 10, 10, var(--dim));
+    background: rgba(var(--bmd-dim), calc(var(--dim) * var(--bmd-dim-scale)));
   }
 `;
 
 const StyledPicker = styled.div`
   /* Home Assistant's media picker, in the sheet's colours. */
   --mdc-theme-surface: transparent;
-  --ha-card-background: rgba(255, 255, 255, 0.04);
+  --ha-card-background: rgba(var(--bmd-ink), 0.04);
   color: ${({ theme }) => theme.text.primary};
 
   input {
@@ -45,8 +47,8 @@ const StyledPicker = styled.div`
     box-sizing: border-box;
     padding: ${u(1)} ${u(1.1)};
     border-radius: ${u(1)};
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(var(--bmd-ink), 0.12);
+    background: rgba(var(--bmd-ink), 0.04);
     color: inherit;
     font: inherit;
     font-size: ${u(1.05)};
@@ -68,7 +70,7 @@ const CustomizeSheet: React.FC = () => {
   const { personal, updatePersonal, view, resetPersonal, isAdmin } = useLayoutContext();
   const [note, setNote] = useState('');
   const background = personal.background;
-  const image = useImageUrl(background.image, backgroundUrl);
+  const image = useImageUrl(background.image, useDarkMode() ? backgroundUrl : lightBackgroundUrl);
   const setBackground = (patch: Partial<typeof background>) =>
     updatePersonal(current => ({ ...current, background: { ...current.background, ...patch } }));
   const fromMedia = background.image.startsWith('media-source://');

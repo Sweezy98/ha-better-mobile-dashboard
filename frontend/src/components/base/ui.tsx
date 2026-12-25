@@ -148,7 +148,7 @@ export const StyledRow = styled.div`
   min-width: 0;
 
   & + & {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-top: 1px solid rgba(var(--bmd-ink), 0.06);
   }
 
   > .icon {
@@ -232,7 +232,7 @@ const StyledSwitch = styled.button`
   width: ${u(4.2)};
   height: ${u(2.5)};
   border-radius: ${u(1.25)};
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(var(--bmd-ink), 0.14);
   transition: background 0.2s ease;
 
   &::after {
@@ -289,7 +289,7 @@ export const StyledSegments = styled.div`
   button[aria-pressed='true'] {
     background-color: color-mix(in srgb, var(--tint, #4aa8e0) 26%, transparent);
     border-color: color-mix(in srgb, var(--tint, #4aa8e0) 50%, transparent);
-    color: #fff;
+    color: var(--bmd-strong);
   }
 `;
 

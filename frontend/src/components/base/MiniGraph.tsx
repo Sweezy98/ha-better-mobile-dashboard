@@ -102,8 +102,8 @@ const MiniGraph: React.FC<MiniGraphProps> = ({ samples, hours, pointsPerHour = 0
     <StyledGraph ref={ref}>
       {graph && (
         <svg viewBox={`0 0 ${GRAPH_WIDTH} ${graph.height}`} preserveAspectRatio='none' aria-hidden='true'>
-          <path className='fill' d={graph.fill} fill={color} />
-          <path className='line' d={graph.line} fill='none' stroke={color} strokeWidth={lineWidth} pathLength={1} />
+          <path className='fill' d={graph.fill} style={{ fill: color }} />
+          <path className='line' d={graph.line} fill='none' style={{ stroke: color }} strokeWidth={lineWidth} pathLength={1} />
         </svg>
       )}
     </StyledGraph>

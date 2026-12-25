@@ -21,7 +21,7 @@ const HOST_CSS = `
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
-    background: #131313;
+    background: var(--bmd-host-page, #131313);
   }
   .bmd-host { width: 100%; height: 100%; }
 `;

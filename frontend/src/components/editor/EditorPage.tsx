@@ -303,8 +303,10 @@ const StyledPhone = styled.div`
     0 0 0 11px #3a3a3e,
     0 20px 60px rgba(0, 0, 0, 0.6);
   transform-origin: top center;
-  /* A phone: its own unit, as App sets it from the screen's width. */
+  /* A phone: its own unit, as App sets it from the screen's width -- and
+     the dashboard's own text colour, not the editor's around it. */
   --u: ${(PHONE_WIDTH / 34.5).toFixed(2)}px;
+  color: ${({ theme }) => theme.text.primary};
 `;
 
 /** The phone, scaled to fit the height there is. */

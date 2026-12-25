@@ -268,7 +268,7 @@ const StyledBars = styled.div`
     grid-column: 1 / -1;
     height: ${u(0.45)};
     border-radius: ${u(0.25)};
-    background: rgba(255, 255, 255, 0.07);
+    background: rgba(var(--bmd-ink), 0.07);
     overflow: hidden;
   }
 

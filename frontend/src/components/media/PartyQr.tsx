@@ -32,8 +32,8 @@ const StyledQr = styled.div`
   }
 `;
 
-/** The code's colour: white on the popup's dark glass. */
-const INK = '#ffffff';
+/** The code's colour: the popup's own text colour, white on dark glass, dark on light. */
+const INK = 'currentColor';
 
 /** Whether a module is part of one of the three corner "eyes". */
 const inEye = (x: number, y: number, size: number) => (x < 7 && y < 7) || (x >= size - 7 && y < 7) || (x < 7 && y >= size - 7);
@@ -66,7 +66,7 @@ const PartyQr: React.FC<{ payload: string; icon?: string }> = ({ payload, icon =
 
   return (
     <StyledQr>
-      <svg viewBox={`0 0 ${size} ${size}`} role='img' aria-hidden='true'>
+      <svg viewBox={`0 0 ${size} ${size}`} role='img' aria-hidden='true' style={{ color: 'var(--bmd-strong)' }}>
         <g fill={INK}>{dots}</g>
         {eyes.map(([x, y]) => (
           <g key={`${x}-${y}`}>

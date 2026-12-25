@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import styled from 'styled-components';
-import { u } from '../../theme/theme';
+import { u, ink } from '../../theme/theme';
 import { useEntity, useLanguage, useT, useLatitude } from '../../wall/compat';
 import { useTick } from '../../wall/compat';
 import { moonIllumination, moonPath, moonWaxing, nextFullMoon } from '../../wall/moon';
@@ -79,7 +79,7 @@ const Moon: React.FC<{ entityId: string }> = ({ entityId }) => {
           {/* A faint halo, brighter the fuller it is. */}
           <circle r={11.5} fill='rgba(255, 246, 220, 1)' opacity={0.04 + lit * 0.08} />
           {/* The whole disc, dark: earthshine on the part the sun misses. */}
-          <circle r={10} fill='rgba(255, 255, 255, 0.07)' stroke='rgba(255, 255, 255, 0.12)' strokeWidth={0.4} />
+          <circle r={10} style={{ fill: ink(0.07), stroke: ink(0.12) }} strokeWidth={0.4} />
           <path d={moonPath(lit, moonWaxing(now), 10, (latitude ?? 0) < 0)} fill='url(#bwd-moon-lit)' />
         </svg>
         <span className='details'>

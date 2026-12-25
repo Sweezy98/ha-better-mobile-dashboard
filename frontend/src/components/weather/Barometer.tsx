@@ -1,5 +1,5 @@
 import styled, { useTheme } from 'styled-components';
-import { u } from '../../theme/theme';
+import { u, ink } from '../../theme/theme';
 import Icon from '../base/Icon';
 import { useLanguage, useT } from '../../wall/compat';
 import { useAttributeRange } from '../../wall/compat';
@@ -93,22 +93,22 @@ const Barometer: React.FC<{ entityId: string; value: number; unit: string | unde
       </span>
       <StyledDial>
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden='true'>
-          <path d={arc(0, 1)} fill='none' stroke='rgba(255, 255, 255, 0.08)' strokeWidth={TRACK} strokeLinecap='round' />
+          <path d={arc(0, 1)} fill='none' style={{ stroke: ink(0.08) }} strokeWidth={TRACK} strokeLinecap='round' />
           {shownRange && (
             <>
               <polygon
                 points={marker(toDial(shownRange.min))}
-                fill={theme.colors.temperature}
+                style={{ fill: theme.colors.temperature }}
                 data-tip={`${t('pressure_low')}: ${formatNumber(shownRange.min, language, digits)}`}
               />
               <polygon
                 points={marker(toDial(shownRange.max))}
-                fill={theme.colors.alert}
+                style={{ fill: theme.colors.alert }}
                 data-tip={`${t('pressure_high')}: ${formatNumber(shownRange.max, language, digits)}`}
               />
             </>
           )}
-          <circle cx={now.x} cy={now.y} r={4.6} fill='#fff' stroke='#1c1c20' strokeWidth={2} />
+          <circle cx={now.x} cy={now.y} r={4.6} style={{ fill: 'var(--bmd-marker)', stroke: 'var(--bmd-marker-ring)' }} strokeWidth={2} />
         </svg>
         {GLYPHS.map(glyph => {
           const at = point(glyph.fraction, RADIUS + 15);

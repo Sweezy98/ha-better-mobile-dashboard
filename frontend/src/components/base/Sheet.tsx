@@ -77,7 +77,7 @@ const StyledDialog = styled.dialog`
       inset: 0;
       margin: auto;
       border-radius: ${u(2)};
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid rgba(var(--bmd-ink), 0.08);
       max-height: min(${u(64)}, calc(min(var(--bmd-visible, 100dvh), 100dvh) - ${u(6)}));
     }
   }
@@ -113,7 +113,7 @@ const StyledGrip = styled.div`
     height: ${u(0.4)};
     margin: 0 auto;
     border-radius: ${u(0.2)};
-    background: rgba(255, 255, 255, 0.25);
+    background: rgba(var(--bmd-ink), 0.25);
   }
 `;
 
@@ -147,11 +147,11 @@ const StyledClose = styled.button`
   justify-content: center;
   font-size: ${u(1.4)};
   color: ${({ theme }) => theme.text.secondary};
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--bmd-ink), 0.07);
   transition: background 0.15s ease;
 
   &:active {
-    background: rgba(255, 255, 255, 0.14);
+    background: rgba(var(--bmd-ink), 0.14);
   }
 `;
 
@@ -162,7 +162,7 @@ const StyledPinned = styled.div`
   flex-direction: column;
   gap: ${u(1)};
   padding: 0 ${u(1.6)} ${u(1)};
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(var(--bmd-ink), 0.06);
   margin-bottom: ${u(1)};
 `;
 

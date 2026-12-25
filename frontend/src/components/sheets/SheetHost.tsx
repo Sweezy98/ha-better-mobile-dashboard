@@ -197,7 +197,7 @@ const StyledOrderRow = styled(StyledRow)`
     justify-content: center;
     font-size: ${u(1.35)};
     color: ${({ theme }) => theme.text.secondary};
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(var(--bmd-ink), 0.06);
   }
 
   .moves button:disabled {
@@ -296,8 +296,8 @@ const StyledNameInput = styled.input`
   font: inherit;
   font-size: ${u(1.1)};
   color: inherit;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(var(--bmd-ink), 0.08);
+  border: 1px solid rgba(var(--bmd-ink), 0.16);
   outline: none;
 `;
 

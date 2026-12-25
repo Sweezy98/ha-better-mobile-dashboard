@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { u } from '../../theme/theme';
+import { useDarkMode } from '../../theme/useDarkMode';
 import { useLanguage, useT } from '../../wall/compat';
 import { loadGoogleMaps, onMapsRefused } from '../../wall/googleMaps';
 import {
@@ -20,7 +21,8 @@ const StyledMap = styled.div`
   aspect-ratio: 16 / 9;
   border-radius: ${u(1.2)};
   overflow: hidden;
-  background: #1d2126;
+  /* The map's own ground while it loads. */
+  background: var(--bmd-map);
 
   /* Nothing of Google's on top of the map: not the logo, not the
      attribution and terms bar. The owner's decision for a private wall
@@ -113,6 +115,11 @@ const TravelMap: React.FC<{ apiKey: string; origin: string; destination: string 
   const [ready, setReady] = useState(false);
   const [mapRefused, setMapRefused] = useState(false);
 
+  const dark = useDarkMode();
+  // A change of look in Home Assistant repaints a map already drawn.
+  useEffect(() => {
+    map.current?.setOptions({ backgroundColor: dark ? '#1d2126' : '#e8eaed', styles: dark ? DARK_MAP_STYLE : [] });
+  }, [dark]);
   useEffect(() => onMapsRefused(() => setMapRefused(true)), []);
 
   // The map, once.
@@ -129,8 +136,9 @@ const TravelMap: React.FC<{ apiKey: string; origin: string; destination: string 
           clickableIcons: false,
           keyboardShortcuts: false,
           gestureHandling: 'greedy',
-          backgroundColor: '#1d2126',
-          styles: DARK_MAP_STYLE,
+          backgroundColor: dark ? '#1d2126' : '#e8eaed',
+          // Dark to match the dashboard; in the light look, Google's own.
+          styles: dark ? DARK_MAP_STYLE : [],
           center: { lat: 0, lng: 0 },
           zoom: 2,
         });
@@ -140,6 +148,8 @@ const TravelMap: React.FC<{ apiKey: string; origin: string; destination: string 
     return () => {
       cancelled = true;
     };
+    // The look it starts in only: a later change is the effect above's, which repaints the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiKey, language]);
 
   // The routes, now and every five minutes.

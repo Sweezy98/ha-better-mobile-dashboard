@@ -34,7 +34,7 @@ const StyledHeader = styled.header`
     left: -100vmax;
     right: -100vmax;
     pointer-events: none;
-    background: linear-gradient(rgba(14, 14, 14, 0.94), rgba(14, 14, 14, 0.88) 72%, rgba(14, 14, 14, 0));
+    background: linear-gradient(rgba(var(--bmd-fade), 0.94), rgba(var(--bmd-fade), 0.88) 72%, rgba(var(--bmd-fade), 0));
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     mask-image: linear-gradient(#000 calc(100% - ${u(1.4)}), transparent);

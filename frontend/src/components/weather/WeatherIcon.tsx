@@ -40,7 +40,7 @@ const WeatherIcon: React.FC<{ condition?: string; night?: boolean; size: string;
 }) => {
   const url = weatherIconUrl(condition, night);
   const src = url && timeline ? apart(url, timeline) : url;
-  return src ? <StyledWeatherIcon src={src} alt='' $size={size} draggable={false} /> : null;
+  return src ? <StyledWeatherIcon data-weather='' src={src} alt='' $size={size} draggable={false} /> : null;
 };
 
 export default memo(WeatherIcon);

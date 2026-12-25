@@ -73,7 +73,7 @@ const StyledChip = styled.button`
     justify-content: center;
     font-size: ${u(1.15)};
     color: var(--chip, ${({ theme }) => theme.text.secondary});
-    background: color-mix(in srgb, var(--chip, #fff) 18%, transparent);
+    background: color-mix(in srgb, var(--chip, rgb(var(--bmd-ink))) 18%, transparent);
   }
 
   .avatars {
@@ -86,7 +86,7 @@ const StyledChip = styled.button`
     height: ${u(2.1)};
     border-radius: 50%;
     object-fit: cover;
-    border: 2px solid rgba(30, 30, 34, 0.9);
+    border: 2px solid var(--bmd-ring-chip);
     background: ${({ theme }) => theme.surface.icon};
     font-size: ${u(0.85)};
     display: inline-flex;

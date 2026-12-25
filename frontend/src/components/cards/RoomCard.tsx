@@ -104,7 +104,7 @@ const StyledRoom = styled.div`
     justify-content: center;
     font-size: ${u(1.35)};
     color: ${({ theme }) => theme.text.secondary};
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(var(--bmd-ink), 0.05);
   }
 
   .light[aria-pressed='true'] {

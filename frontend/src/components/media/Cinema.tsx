@@ -180,7 +180,7 @@ const StyledNow = styled.div`
   .bar {
     height: ${u(0.35)};
     border-radius: ${u(0.2)};
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(var(--bmd-ink), 0.1);
     overflow: hidden;
   }
 
@@ -222,7 +222,7 @@ const StyledChoice = styled.button`
   }
 
   &[aria-pressed='true'] .glyph {
-    color: #fff;
+    color: var(--bmd-strong);
   }
 `;
 
@@ -246,7 +246,7 @@ const StyledPills = styled.div`
   }
 
   button[aria-pressed='true'] {
-    color: #fff;
+    color: var(--bmd-strong);
     background: color-mix(in srgb, ${({ theme }) => theme.colors.media} 40%, transparent);
   }
 `;
