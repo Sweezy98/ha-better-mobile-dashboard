@@ -286,37 +286,49 @@ add('sensor.next_waste', 'Morgen', { friendly_name: 'Next Bio waste', icon: 'mdi
 add('binary_sensor.garage_door', 'on', { friendly_name: 'Garage door', device_class: 'garage_door' }, { area: 'hallway' });
 add('sensor.balcony_door', 'tilted', { friendly_name: 'Balcony door', icon: 'mdi:door' }, { area: 'living_room' });
 add('sensor.home_to_work', '23', { friendly_name: 'Home to work', unit_of_measurement: 'min', device_class: 'duration' }, {});
-// A dishwasher that is not smart, behind a plug: the integration's status sensor.
+// A dishwasher that is not smart, behind a plug: WashData's sensors on its device.
 add(
   'sensor.miele_dishwasher_power',
   '17.2',
   { friendly_name: 'Dishwasher plug Power', device_class: 'power', unit_of_measurement: 'W' },
   { area: 'kitchen' }
 );
-add(
-  'sensor.miele_dishwasher_status',
-  'running',
-  {
-    friendly_name: 'Miele dishwasher Status',
+{
+  const washdata = (entityId: string, key: string, state: string, attributes: HassEntity['attributes'] = {}) =>
+    add(entityId, state, attributes, { area: 'kitchen', device: 'miele_dishwasher', platform: 'ha_washdata', key });
+  const started = new Date(Date.now() - 84 * 60_000).toISOString();
+  washdata('sensor.miele_dishwasher_state', 'washer_state', 'running', {
+    friendly_name: 'Miele dishwasher State',
+    icon: 'mdi:dishwasher',
     device_class: 'enum',
-    appliance_id: 'miele',
-    kind: 'dishwasher',
-    power_entity: 'sensor.miele_dishwasher_power',
-    learned_runs: 6,
-    learned_programs: 1,
-    elapsed: 84,
-    energy: 640,
-    program_id: 'p1',
-    program_number: 1,
-    program: 'Normal 55 °C',
-    phase: 'rinse',
-    remaining: 69,
-    progress: 55,
-    confidence: 0.93,
-    finish: new Date(Date.now() + 69 * 60_000).toISOString(),
-  },
-  { area: 'kitchen', device: 'miele_dishwasher', platform: 'better_mobile_dashboard' }
-);
+    sub_state: 'Running',
+    started_at: started,
+  });
+  washdata('sensor.miele_dishwasher_program', 'washer_program', 'Normal 55 °C', {
+    friendly_name: 'Miele dishwasher Program',
+    reference_profile: {
+      points: PLUG_TEMPLATE.map((watts, minute) => [minute * 60, watts]),
+      duration_s: PLUG_MINUTES * 60,
+      cycle_count: 6,
+    },
+    phase_ranges: PLUG_PHASES.map(([start, end, name]) => ({ name, start: start * 60, end: end * 60, description: '' })),
+  });
+  washdata('sensor.miele_dishwasher_time_remaining', 'time_remaining', '69', {
+    friendly_name: 'Miele dishwasher Time remaining',
+    unit_of_measurement: 'min',
+    device_class: 'duration',
+  });
+  washdata('sensor.miele_dishwasher_total_duration', 'total_duration', '153', { unit_of_measurement: 'min', device_class: 'duration' });
+  washdata('sensor.miele_dishwasher_cycle_progress', 'cycle_progress', '55', { unit_of_measurement: '%', projected_energy_kwh: 1.05 });
+  washdata('sensor.miele_dishwasher_current_phase', 'current_phase', 'Final rinse', {});
+  washdata('sensor.miele_dishwasher_current_power', 'current_power', '17.2', { unit_of_measurement: 'W', device_class: 'power' });
+  washdata('sensor.miele_dishwasher_cycle_count', 'cycle_count', '7', { unit_of_measurement: 'cycles' });
+  washdata('sensor.miele_dishwasher_last_cycle_start', 'last_cycle_start', ago(26 * 60), { device_class: 'timestamp' });
+  washdata('sensor.miele_dishwasher_last_cycle_duration', 'last_cycle_duration', '154', { unit_of_measurement: 'min' });
+  washdata('sensor.miele_dishwasher_last_cycle_energy', 'last_cycle_energy', '1.06', { unit_of_measurement: 'kWh' });
+  devices.miele_dishwasher.config_entries = ['washdata_miele'];
+  devices.miele_dishwasher.manufacturer = 'WashData';
+}
 add('switch.zigbee2mqtt_bridge_permit_join', 'off', { friendly_name: 'Zigbee2MQTT Bridge Permit join' }, {});
 add(
   'sensor.washer_operation_state',
@@ -502,9 +514,6 @@ let config: Config = {
     ],
     travel: { ...DEFAULT_CONFIG.home.travel, entity: 'sensor.home_to_work', name: 'To work' },
   },
-  plug_appliances: [
-    { id: 'miele', name: 'Miele dishwasher', kind: 'dishwasher', power: 'sensor.miele_dishwasher_power', brand: 'Miele', model: 'G 6200' },
-  ],
   media: {
     ...DEFAULT_CONFIG.media,
     // A home cinema long enough to scroll: presets, switches, devices.
@@ -711,19 +720,21 @@ export function createMockHass(listener: (hass: Hass) => void): Hass {
           return Promise.resolve({ reset: true } as T);
         case 'better_mobile_dashboard/version':
           return Promise.resolve({ app: 'dev', version: '0.1.0' } as T);
-        case 'better_mobile_dashboard/plug/run':
+        case 'ha_washdata/get_power_history':
           return Promise.resolve({
-            running: true,
-            profile: PLUG_NOW,
-            elapsed: 84,
-            position: 84,
-            program: { id: 'p1', minutes: PLUG_MINUTES, profile: PLUG_TEMPLATE, phases: PLUG_PHASES },
-            last: [],
+            cycle_active: true,
+            cycle_elapsed_s: 84 * 60,
+            live: PLUG_NOW.map((watts, minute) => [minute * 60, watts]),
+            raw: [],
+            restart_gaps: [],
           } as T);
-        case 'better_mobile_dashboard/plug/programs':
+        case 'ha_washdata/get_device_cycles':
+          return Promise.resolve({ cycles: [{ id: 'c7' }] } as T);
+        case 'ha_washdata/get_cycle_power_data':
           return Promise.resolve({
-            programs: [{ id: 'p1', number: 1, name: 'Normal 55 °C', runs: 6, minutes: PLUG_MINUTES, energy: 1054, phases: PLUG_PHASES }],
-            runs: [],
+            samples: PLUG_TEMPLATE.map((watts, minute) => [minute * 60, watts]),
+            expected: PLUG_TEMPLATE.map((watts, minute) => [minute * 60, watts]),
+            full_duration_s: PLUG_MINUTES * 60,
           } as T);
         case 'better_mobile_dashboard/start_page':
           return Promise.resolve({ enabled: Boolean(message.enable) } as T);

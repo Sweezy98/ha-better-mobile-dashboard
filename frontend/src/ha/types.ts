@@ -48,6 +48,8 @@ export interface DeviceEntry {
   manufacturer?: string | null;
   via_device_id?: string | null;
   entry_type?: string | null;
+  config_entries?: string[];
+  primary_config_entry?: string | null;
 }
 
 export interface AreaEntry {

@@ -248,40 +248,9 @@ def test_a_home_cinema_keeps_its_options_as_plain_json() -> None:
     assert model.normalize_config(config) == config
 
 
-def test_plug_appliances_keep_their_id_kind_and_plug() -> None:
+def test_plug_appliances_of_old_are_dropped() -> None:
+    # WashData learns appliances behind a smart plug now; the dashboard kept them until 0.2.10.
     config = model.normalize_config(
-        {
-            "plug_appliances": [
-                {
-                    "id": "dishwasher",
-                    "name": "  Geschirrspüler ",
-                    "kind": "dishwasher",
-                    "power": "sensor.plug_power",
-                    "brand": "Miele",
-                },
-                {"id": "dishwasher", "power": "sensor.other"},
-                {"id": "Bad Id!", "power": "sensor.x"},
-                {"id": "washer", "kind": "toaster", "power": "switch.not_a_sensor"},
-                {"id": "dryer", "kind": "toaster", "power": "sensor.dryer_power"},
-            ]
-        }
+        {"plug_appliances": [{"id": "dishwasher", "power": "sensor.plug_power"}]}
     )
-    assert config["plug_appliances"] == [
-        {
-            "id": "dishwasher",
-            "name": "Geschirrspüler",
-            "kind": "dishwasher",
-            "power": "sensor.plug_power",
-            "brand": "Miele",
-            "model": "",
-        },
-        {
-            "id": "dryer",
-            "name": "",
-            "kind": "dishwasher",
-            "power": "sensor.dryer_power",
-            "brand": "",
-            "model": "",
-        },
-    ]
-    assert model.normalize_config({})["plug_appliances"] == []
+    assert "plug_appliances" not in config

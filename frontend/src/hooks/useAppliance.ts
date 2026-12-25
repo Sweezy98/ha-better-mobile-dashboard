@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { useHassSelector } from '../ha/store';
 import { useEntity, useLanguage, useTick } from '../wall/compat';
-import { useT } from '../lib/i18n';
-import { isPlugStatus, plugState, type PlugInfo } from '../lib/plug';
+import { plugEntities, plugState, type PlugEntities, type PlugInfo, type PlugRole } from '../lib/plug';
 import {
   applianceEntities,
   applianceKind,
@@ -25,6 +24,26 @@ export function useApplianceEntities(entityId: string | undefined): ApplianceEnt
     'null'
   );
   return useMemo(() => JSON.parse(found) as ApplianceEntities | null, [found]);
+}
+
+/** The WashData appliance behind its state sensor, compared as text like the others. */
+function usePlugEntities(entityId: string | undefined): PlugEntities | null {
+  const found = useHassSelector(hass => JSON.stringify(entityId ? plugEntities(entityId, hass.entities, hass.devices) : null), 'null');
+  return useMemo(() => JSON.parse(found) as PlugEntities | null, [found]);
+}
+
+/** The states of a WashData appliance's sensors, as one text, so it re-renders when one of them changes. */
+function usePlugStates(entities: PlugEntities | null) {
+  const found = useHassSelector(hass => {
+    if (!entities) return 'null';
+    const states: Partial<Record<PlugRole, unknown>> = {};
+    for (const [role, id] of Object.entries(entities)) {
+      const state = role !== 'entry' && id ? hass.states[id] : undefined;
+      if (state) states[role as PlugRole] = { state: state.state, attributes: state.attributes, last_updated: state.last_updated };
+    }
+    return JSON.stringify(states);
+  }, 'null');
+  return useMemo(() => JSON.parse(found) as Parameters<typeof plugState>[1] | null, [found]);
 }
 
 const valid = (state: string | undefined) => (state && !['unknown', 'unavailable', 'none'].includes(state) ? state : undefined);
@@ -50,16 +69,16 @@ export interface ApplianceView {
   low: ('salt' | 'rinse_aid' | 'idos1' | 'idos2')[];
   /** Warning sensors that are on. */
   warnings: string[];
-  /** For one behind a smart plug: what was learned of it. */
+  /** For one behind a smart plug: what WashData learned of it. */
   plug?: PlugInfo;
 }
 
 /** How an appliance is, in a form a tile and its details draw. */
 export function useAppliance(entityId: string | undefined, fallback: ApplianceKind): ApplianceView {
   const language = useLanguage();
-  const t = useT();
-  const own = useEntity(entityId);
-  const entities = useApplianceEntities(entityId);
+  const plugs = usePlugEntities(entityId);
+  const plugStates = usePlugStates(plugs);
+  const entities = useApplianceEntities(plugs ? undefined : entityId);
   const operation = useEntity(entities?.operation);
   const power = useEntity(entities?.power);
   const powerState = useEntity(entities?.powerState);
@@ -109,18 +128,17 @@ export function useAppliance(entityId: string | undefined, fallback: ApplianceKi
     .filter(([, entity]) => lowLevel(entity?.state))
     .map(([name]) => name);
 
-  if (own && isPlugStatus(own.attributes)) {
-    // Behind a smart plug: the integration's status sensor says all there is.
-    const plug = plugState(own.state, own.attributes);
-    const number = plug.info.programNumber;
+  if (plugs && plugStates) {
+    // Behind a smart plug: WashData's sensors say all there is.
+    const plug = plugState(plugs, plugStates, now);
     return {
       entities: null,
       kind: plug.kind,
       status: plug.status,
-      busy: plug.status === 'running',
-      online: own.state !== 'unavailable',
-      program: plug.program ?? (number !== null ? t('plug_program', { number }) : undefined),
-      phase: plug.phase ? t(`plug_phase_${plug.phase}`) : undefined,
+      busy: isBusy(plug.status),
+      online: plugStates.state !== undefined && plug.status !== 'unknown',
+      program: plug.program ?? undefined,
+      phase: plug.phase ?? undefined,
       progress: plug.progress,
       remaining: plug.remaining,
       at: plug.at,

@@ -112,3 +112,37 @@ async def test_removal_takes_the_panel_and_the_start_page_with_it(
     assert PANEL_URL_PATH not in hass.data.get("frontend_panels", {})
     assert EDITOR_URL_PATH not in hass.data.get("frontend_panels", {})
     assert "default_panel" not in (store.data.get("core") or {})
+
+
+async def test_setup_takes_away_the_old_plug_appliances(
+    hass: HomeAssistant, hass_storage
+) -> None:
+    """0.2.10 made a device and sensors per appliance behind a smart plug; WashData has them now."""
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, title="Better Mobile Dashboard", data={})
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, "plug_geschirrspuler")}
+    )
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        "plug_geschirrspuler_status",
+        config_entry=entry,
+        device_id=device.id,
+    )
+    hass_storage[f"{DOMAIN}.plug_appliances"] = {
+        "version": 1,
+        "key": f"{DOMAIN}.plug_appliances",
+        "data": {"appliances": {}},
+    }
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id) == []
+    assert dr.async_get(hass).async_get(device.id) is None
+    assert f"{DOMAIN}.plug_appliances" not in hass_storage

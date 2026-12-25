@@ -1,4 +1,4 @@
-/** Bad Aussee's Miele dishwasher, as the plug saw it: Normal 55 °C as learned, and a run 84 minutes in. */
+/** Bad Aussee's Miele dishwasher, as the plug saw it, minute by minute: Normal 55 °C as learned, and a run 84 minutes in. */
 export const PLUG_TEMPLATE = [
   17, 31, 47, 46, 49, 49, 47, 49, 48, 49, 47, 49, 50, 51, 48, 30, 18, 44, 45, 36, 1635, 1954, 1959, 1960, 1957, 1951, 1956, 1945, 1946,
   1937, 1943, 1938, 1945, 1942, 1948, 1646, 48, 46, 48, 47, 48, 47, 48, 48, 47, 48, 47, 48, 46, 48, 46, 48, 46, 48, 46, 48, 48, 47, 47, 50,
@@ -7,10 +7,10 @@ export const PLUG_TEMPLATE = [
   24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 19, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 23,
 ];
 export const PLUG_PHASES: [number, number, string][] = [
-  [0.0, 20.0, 'prewash'],
-  [20.0, 80.0, 'wash'],
-  [80.0, 96.0, 'rinse'],
-  [96.0, 153.0, 'drying'],
+  [0.0, 20.0, 'Pre-wash'],
+  [20.0, 80.0, 'Wash'],
+  [80.0, 96.0, 'Final rinse'],
+  [96.0, 153.0, 'Drying'],
 ];
 export const PLUG_MINUTES = 153.1;
 export const PLUG_NOW = [
