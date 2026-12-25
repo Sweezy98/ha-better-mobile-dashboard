@@ -486,7 +486,17 @@ export const CinemaSheet: React.FC<{ index: number }> = ({ index }) => {
   const main = useEntity(config?.main);
   const power = useEntity(config?.power);
   const volume = useVolumeText(config ?? mediaConfig('', {}));
+  // The sound settings shown now: each only while its device is on -- with none, no heading over an empty card.
+  const shownMore = useHassSelector(
+    hass =>
+      (config?.more ?? [])
+        .filter(item => hass.states[item.entity] && (!item.shownWhile || playerOn(hass.states[item.shownWhile])))
+        .map(item => item.id)
+        .join(' '),
+    ''
+  );
   if (!cinema || !config) return null;
+  const more = config.more.filter(item => shownMore.split(' ').includes(item.id));
   const on = playerOn(power) || playerOn(main);
   const volumeEntity = getHass()?.states[config.volume];
   const volumeFeatures = mediaFeatures(volumeEntity?.attributes.supported_features);
@@ -579,11 +589,11 @@ export const CinemaSheet: React.FC<{ index: number }> = ({ index }) => {
         </>
       )}
 
-      {config.more.length > 0 && (
+      {more.length > 0 && (
         <>
           <StyledLabel>{t('cinema_sound')}</StyledLabel>
           <StyledList>
-            {config.more.map(item => (
+            {more.map(item => (
               <SelectRow key={item.id} entityId={item.entity} name={item.name} icon={item.icon} shownWhile={item.shownWhile} />
             ))}
           </StyledList>
